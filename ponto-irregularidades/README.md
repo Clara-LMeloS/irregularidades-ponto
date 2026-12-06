@@ -1,7 +1,5 @@
 # Equipe 10 - Deteccao de irregularidades em registro de ponto
 
-## 1. Sobre o projeto
-[Mary: explicar o tema em 3 a 5 linhas]
 
 ## 2. Equipe
 | Integrante | Nome |
