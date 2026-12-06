@@ -1,13 +1,14 @@
 # Divisao da equipe
 
-| # | Nome | Area | Onde mexer |
-|---|---|---|---|
-| 1 | Clara | Infraestrutura, banco, ligacao Java + ML | pom.xml, docker-compose.yml, application.yml |
-| 2 | Julia | Jornadas | model/Jornada, dto/Jornada*, service/JornadaService, controller/JornadaController |
-| 3 | Isabela | Regras que sinalizam irregularidade | service/RegistroPontoService |
-| 4 | Ana | Assistente virtual (Spring AI) | ai/ |
-| 5 | Sofia | Machine learning | ml/ |
-| 6 | Mary | README, diagramas, documento ABNT | README.md, docs/ |
+## Ordem de trabalho 
+
+1. **Clara:** sobe o repositório e confirma que o projeto roda.
+2. **Júlia:** faz commit do model `Jornada` (só os campos) logo no início.
+3. **Clara:** faz o model `Colaborador` e, depois do commit da Júlia, adiciona o campo `jornada`.
+   **Isabela e Mary:** fazem os models `RegistroPonto` e `Ocorrencia` em seguida.
+4. Cada uma faz repository, dto, service e controller da sua parte.
+5. **Isabela, Júlia e Sofia** combinam os nomes dos métodos que se chamam entre si.
+6. **Ana** faz o chat primeiro e as ferramentas `@Tool` por último.
 
 ## Todas
 - Criar branch propria e fazer commits (obrigatorio para as 6)
