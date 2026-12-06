@@ -8,4 +8,6 @@ import org.springframework.web.bind.annotation.RestController;
 public class JornadaController {
 
     // TODO (Julia): POST, GET, GET/{id}, PUT/{id}
+
+
 }
