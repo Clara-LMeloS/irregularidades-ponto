@@ -1,0 +1,34 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: ponto-irregularidades
+  datasource:
+    url: jdbc:postgresql://localhost:5432/ponto
+    username: ponto
+    password: ponto123
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+  ai:
+    openai:
+      # A chave vem da variavel de ambiente. NUNCA escreva a chave aqui.
+      api-key: ${GROQ_API_KEY:coloque_sua_chave_aqui}
+      base-url: https://api.groq.com/openai
+      chat:
+        options:
+          model: llama-3.3-70b-versatile
+          temperature: 0.4
+    model:
+      embedding: none
+      image: none
+      audio:
+        speech: none
+        transcription: none
+      moderation: none
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

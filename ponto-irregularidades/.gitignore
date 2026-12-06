@@ -1,0 +1,18 @@
+# Chaves e segredos (NUNCA enviar ao GitHub)
+.env
+
+# Java / Maven
+target/
+*.class
+
+# IntelliJ (guarda configuracoes pessoais, inclusive a chave do Groq)
+.idea/
+*.iml
+
+# H2 local
+backend/data/
+
+# Python
+.venv/
+__pycache__/
+.ipynb_checkpoints/
