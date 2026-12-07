@@ -20,7 +20,7 @@ Sistema de registro de ponto com colaboradores, batidas e regras de jornada de t
 ## Tecnologias
 
 - Java 21, Spring Boot 3.5, Spring Data JPA, Bean Validation
-- PostgreSQL 16 (Docker); H2 como alternativa sem Docker
+- - Banco H2 (salvo em arquivo, não precisa instalar nada)
 - Spring AI 1.1 (starter OpenAI apontando para o Groq, modelo `llama-3.3-70b-versatile`)
 - Swagger (springdoc-openapi)
 - Python 3.11, pandas, scikit-learn, joblib, FastAPI
@@ -29,7 +29,7 @@ Sistema de registro de ponto com colaboradores, batidas e regras de jornada de t
 ## Arquitetura
 
 ```
-Swagger / Front -> Controller + DTO -> Service + regras -> Repository (JPA) -> PostgreSQL
+Swagger / Front -> Controller + DTO -> Service + regras -> Repository (JPA) -> H2
                                       |
                                       +-> Spring AI (ChatClient + memória + @Tool) -> Groq
                                       +-> API de ML (FastAPI + .joblib)        [opcional]
@@ -77,16 +77,15 @@ ml/
 ## Como rodar
 
 ### Pré-requisitos
-JDK 21, Git, Docker Desktop e Python 3.11. Maven **não** precisa ser instalado, porque o projeto usa o Maven Wrapper (`mvnw`).
+JDK 21, Git, Python 3.11 e IntelliJ IDEA. Maven **não** precisa ser instalado, porque o projeto usa o Maven Wrapper (`mvnw`).
 
 ### 1. Banco de dados
-Na raiz do repositório:
-```powershell
-docker compose up -d
-```
+O projeto usa o banco **H2**, que é criado sozinho na primeira execução (arquivo na pasta `data/`, que não vai para o GitHub). Não precisa instalar nem configurar nada.
 
-### 2. Chave do Groq (NUNCA commitar)
-Crie sua chave em https://console.groq.com/keys e defina a variável de ambiente.
+Console do banco (com o sistema rodando): http://localhost:8080/h2-console
+- JDBC URL: `jdbc:h2:file:./data/ponto`
+- Usuário: `sa`
+- Senha: deixar vazia
 
 PowerShell (vale só para a janela atual do terminal):
 ```powershell
@@ -101,10 +100,6 @@ cd backend
 ```
 - Swagger: http://localhost:8080/swagger-ui.html
 
-**Sem Docker?** Use o perfil H2 (banco salvo em arquivo):
-```powershell
-.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=h2"
-```
 
 ### 4. Testes
 ```powershell
