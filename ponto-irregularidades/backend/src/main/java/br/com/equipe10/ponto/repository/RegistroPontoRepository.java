@@ -1,6 +1,7 @@
 package br.com.equipe10.ponto.repository;
 
 import br.com.equipe10.ponto.model.RegistroPonto;
+import br.com.equipe10.ponto.model.enums.TipoBatida;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.LocalDateTime;
@@ -14,4 +15,7 @@ public interface RegistroPontoRepository extends JpaRepository<RegistroPonto, Lo
 
     List<RegistroPonto> findByColaboradorIdAndDataHoraBetweenOrderByDataHoraAsc(
             Long colaboradorId, LocalDateTime inicio, LocalDateTime fim);
+
+    Optional<RegistroPonto> findFirstByColaboradorIdAndTipoAndDataHoraLessThanEqualOrderByDataHoraDesc(
+            Long colaboradorId, TipoBatida tipo, LocalDateTime dataHora);
 }

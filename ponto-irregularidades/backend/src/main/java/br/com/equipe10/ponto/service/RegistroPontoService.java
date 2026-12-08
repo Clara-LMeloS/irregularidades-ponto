@@ -6,19 +6,19 @@ import br.com.equipe10.ponto.exception.RecursoNaoEncontradoException;
 import br.com.equipe10.ponto.exception.RegraNegocioException;
 import br.com.equipe10.ponto.model.Colaborador;
 import br.com.equipe10.ponto.model.RegistroPonto;
-import br.com.equipe10.ponto.model.enums.OrigemBatida;
-import br.com.equipe10.ponto.model.enums.StatusRegistro;
-import br.com.equipe10.ponto.model.enums.TipoBatida;
+import br.com.equipe10.ponto.model.enums.*;
 import br.com.equipe10.ponto.repository.ColaboradorRepository;
 import br.com.equipe10.ponto.repository.RegistroPontoRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import br.com.equipe10.ponto.service.OcorrenciaService;
 
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 @Service
@@ -29,11 +29,15 @@ public class RegistroPontoService {
 
     private final RegistroPontoRepository repository;
     private final ColaboradorRepository colaboradorRepository;
+    private final OcorrenciaService ocorrenciaService;
 
+    //conectando o RegistroPontoService ao OcorrenciaService.
     public RegistroPontoService(RegistroPontoRepository repository,
-                                ColaboradorRepository colaboradorRepository) {
+                                ColaboradorRepository colaboradorRepository,
+                                OcorrenciaService ocorrenciaService) {
         this.repository = repository;
         this.colaboradorRepository = colaboradorRepository;
+        this.ocorrenciaService = ocorrenciaService;
     }
 
     public RegistroPontoResponse registrar(RegistroPontoRequest request) {
@@ -57,6 +61,9 @@ public class RegistroPontoService {
         registro.setJustificativa(justificativa);
         registro.setStatus(StatusRegistro.NORMAL);
         registro = repository.save(registro);
+        if (registro.getTipo() == TipoBatida.RETORNO_INTERVALO) {
+            verificarIntervalo(registro);
+        }
 
         return RegistroPontoResponse.from(registro);
     }
@@ -136,5 +143,36 @@ public class RegistroPontoService {
     private Colaborador buscarColaborador(Long colaboradorId) {
         return colaboradorRepository.findById(colaboradorId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Colaborador não encontrado: " + colaboradorId));
+    }
+
+    private void verificarIntervalo(RegistroPonto registro) {
+        Optional<RegistroPonto> saidaIntervalo =
+                repository.findFirstByColaboradorIdAndTipoAndDataHoraLessThanEqualOrderByDataHoraDesc(
+                        registro.getColaborador().getId(),
+                        TipoBatida.SAIDA_INTERVALO,
+                        registro.getDataHora());
+
+        if (saidaIntervalo.isEmpty()) {
+            return;
+        }
+
+        long minutosIntervalo = Duration.between(
+                saidaIntervalo.get().getDataHora(),
+                registro.getDataHora()
+        ).toMinutes();
+        int intervaloMinimo = registro.getColaborador()
+                .getJornada()
+                .getIntervaloMinimoMin();
+
+        if (minutosIntervalo < intervaloMinimo) {
+            ocorrenciaService.registrar(
+                    registro,
+                    TipoOcorrencia.INTERVALO_INSUFICIENTE,
+                    OrigemDeteccao.REGRA,
+                    "Intervalo realizado: " + minutosIntervalo
+                            + " minutos. Mínimo exigido: " + intervaloMinimo + " minutos.");
+
+
+        }
     }
 }

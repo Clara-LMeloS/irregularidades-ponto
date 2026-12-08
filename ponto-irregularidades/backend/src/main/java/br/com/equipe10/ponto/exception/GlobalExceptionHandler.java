@@ -34,7 +34,7 @@ public class GlobalExceptionHandler {
             .map(erro -> erro.getField() + ": " + erro.getDefaultMessage())
             .toList();
     ErroResponse erro = new ErroResponse(
-            400, "Dados inválidos", detalhes, LocalDateTime.now());
+            400, "Dados .", detalhes, LocalDateTime.now());
 
     return ResponseEntity.status(400).body(erro);
 }
@@ -42,7 +42,7 @@ public class GlobalExceptionHandler {
 @ExceptionHandler(HttpMessageNotReadableException.class)
 public ResponseEntity<ErroResponse> handleJsonInvalido(HttpMessageNotReadableException ex) {
     ErroResponse erro = new ErroResponse(
-            400, "Corpo da requisição inválido", List.of(), LocalDateTime.now());
+            400, "Corpo da requisição inválido.", List.of(), LocalDateTime.now());
     return ResponseEntity.status(400).body(erro);
 }
 
