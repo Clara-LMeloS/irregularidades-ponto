@@ -15,14 +15,14 @@ public class GlobalExceptionHandler {
 @ExceptionHandler(RegraNegocioException.class)
     public ResponseEntity<ErroResponse> handleRegraNegocio(RegraNegocioException ex) {
     ErroResponse erro = new ErroResponse(
-            422, "Não foi possível concluir sua solicitação. Verifique as informações e tente novamente.", List.of(), LocalDateTime.now());
+            422, ex.getMessage(), List.of(), LocalDateTime.now());
     return ResponseEntity.status(422).body(erro);
 }
 
 @ExceptionHandler(RecursoNaoEncontradoException.class)
     public ResponseEntity<ErroResponse> handleNaoEncontrado(RecursoNaoEncontradoException ex) {
     ErroResponse erro = new ErroResponse(
-            404, "Recurso solicitado não encontrado.", List.of(), LocalDateTime.now());
+            404, ex.getMessage(), List.of(), LocalDateTime.now());
     return ResponseEntity.status(404).body(erro);
 }
 
@@ -34,7 +34,7 @@ public class GlobalExceptionHandler {
             .map(erro -> erro.getField() + ": " + erro.getDefaultMessage())
             .toList();
     ErroResponse erro = new ErroResponse(
-            400, "Dados .", detalhes, LocalDateTime.now());
+            400, ex.getMessage(), detalhes, LocalDateTime.now());
 
     return ResponseEntity.status(400).body(erro);
 }
