@@ -5,7 +5,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
-
+import org.springframework.dao.DataIntegrityViolationException;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -34,7 +34,7 @@ public class GlobalExceptionHandler {
             .map(erro -> erro.getField() + ": " + erro.getDefaultMessage())
             .toList();
     ErroResponse erro = new ErroResponse(
-            400, ex.getMessage(), detalhes, LocalDateTime.now());
+            400, "Dados inválidos.", detalhes, LocalDateTime.now());
 
     return ResponseEntity.status(400).body(erro);
 }
@@ -45,7 +45,19 @@ public ResponseEntity<ErroResponse> handleJsonInvalido(HttpMessageNotReadableExc
             400, "Corpo da requisição inválido.", List.of(), LocalDateTime.now());
     return ResponseEntity.status(400).body(erro);
 }
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErroResponse> handleIntegridade(
+            DataIntegrityViolationException ex) {
 
+        ErroResponse erro = new ErroResponse(
+                409,
+                "Conflito: registro já cadastrado ou relacionado a outro registro.",
+                List.of(),
+                LocalDateTime.now()
+        );
+
+        return ResponseEntity.status(409).body(erro);
+    }
 @ExceptionHandler(Exception.class)
     public ResponseEntity<ErroResponse> handleErroInterno(Exception ex) {
     ErroResponse erro = new ErroResponse(
