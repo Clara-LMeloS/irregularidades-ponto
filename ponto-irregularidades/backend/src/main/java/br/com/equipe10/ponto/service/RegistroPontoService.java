@@ -61,8 +61,18 @@ public class RegistroPontoService {
         registro.setJustificativa(justificativa);
         registro.setStatus(StatusRegistro.NORMAL);
         registro = repository.save(registro);
+
         if (registro.getTipo() == TipoBatida.RETORNO_INTERVALO) {
             verificarIntervalo(registro);
+        }
+        if (registro.getTipo() == TipoBatida.ENTRADA) {
+            verificarInterjornada(registro);
+        }
+        if (registro.getTipo() == TipoBatida.SAIDA) {
+            verificarHoraExtra(registro);
+        }
+        if (registro.getTipo() == TipoBatida.ENTRADA) {
+            verificarAtraso(registro);
         }
 
         return RegistroPontoResponse.from(registro);
@@ -173,6 +183,98 @@ public class RegistroPontoService {
                             + " minutos. Mínimo exigido: " + intervaloMinimo + " minutos.");
 
 
+        }
+    }
+
+    private void verificarInterjornada(RegistroPonto registro) {
+        Optional<RegistroPonto> ultimaSaida =
+                repository.findFirstByColaboradorIdAndTipoAndDataHoraLessThanOrderByDataHoraDesc(
+                        registro.getColaborador().getId(),
+                        TipoBatida.SAIDA,
+                        registro.getDataHora());
+
+        if (ultimaSaida.isEmpty()) {
+            return;
+        }
+
+        Duration descansoMinimo = Duration.ofHours(11);
+
+        Duration descansoRealizado = Duration.between(
+                ultimaSaida.get().getDataHora(),
+                registro.getDataHora()
+        );
+
+        if (descansoRealizado.compareTo(descansoMinimo) < 0) {
+            ocorrenciaService.registrar(
+                    registro,
+                    TipoOcorrencia.INTERJORNADA_VIOLADA,
+                    OrigemDeteccao.REGRA,
+                    "Descanso entre jornadas inferior a 11 horas."
+            );
+        }
+    }
+
+    private void verificarHoraExtra(RegistroPonto registro) {
+        LocalDate dia = registro.getDataHora().toLocalDate();
+
+        //registro das batidas do dia em ordem cronológica
+        List<RegistroPonto> batidasDoDia =
+                repository.findByColaboradorIdAndDataHoraBetweenOrderByDataHoraAsc(
+                        registro.getColaborador().getId(),
+                        dia.atStartOfDay(),
+                        dia.atTime(LocalTime.MAX)
+                );
+        Duration tempoTrabalhado = Duration.ZERO;
+        LocalDateTime inicioPeriodo = null;
+
+        for (RegistroPonto batida : batidasDoDia) {
+            switch (batida.getTipo()) {
+                case ENTRADA, RETORNO_INTERVALO ->
+                        inicioPeriodo = batida.getDataHora();
+
+                case SAIDA_INTERVALO, SAIDA -> {
+                    if (inicioPeriodo != null) {
+                        tempoTrabalhado = tempoTrabalhado.plus(
+                                Duration.between(inicioPeriodo, batida.getDataHora())
+                        );
+                        inicioPeriodo = null;
+                    }
+                }
+            }
+        }
+        int cargaHorariaDiaria = registro.getColaborador()
+                .getJornada()
+                .getCargaHorariaDiariaMin();
+        Duration limiteTrabalho = Duration.ofMinutes(cargaHorariaDiaria + 120);
+
+        if (tempoTrabalhado.compareTo(limiteTrabalho) > 0) {
+            ocorrenciaService.registrar(
+                    registro,
+                    TipoOcorrencia.HORA_EXTRA_EXCEDIDA,
+                    OrigemDeteccao.REGRA,
+                    "Jornada diária ultrapassou o limite de 2 horas extras."
+            );
+        }
+    }
+    private void verificarAtraso(RegistroPonto registro) {
+        LocalTime horarioPrevisto = registro.getColaborador()
+                .getJornada()
+                .getHoraEntrada();
+
+        int tolerancia = registro.getColaborador()
+                .getJornada()
+                .getToleranciaMin();
+
+        LocalTime limiteEntrada = horarioPrevisto.plusMinutes(tolerancia);
+        LocalTime horarioReal = registro.getDataHora().toLocalTime();
+
+        if (horarioReal.isAfter(limiteEntrada)) {
+            ocorrenciaService.registrar(
+                    registro,
+                    TipoOcorrencia.ATRASO,
+                    OrigemDeteccao.REGRA,
+                    "Entrada realizada após o horário permitido."
+            );
         }
     }
 }

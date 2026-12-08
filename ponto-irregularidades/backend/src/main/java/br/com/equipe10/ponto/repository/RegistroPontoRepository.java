@@ -18,4 +18,7 @@ public interface RegistroPontoRepository extends JpaRepository<RegistroPonto, Lo
 
     Optional<RegistroPonto> findFirstByColaboradorIdAndTipoAndDataHoraLessThanEqualOrderByDataHoraDesc(
             Long colaboradorId, TipoBatida tipo, LocalDateTime dataHora);
+
+    Optional<RegistroPonto> findFirstByColaboradorIdAndTipoAndDataHoraLessThanOrderByDataHoraDesc(
+            Long colaboradorId, TipoBatida tipo, LocalDateTime dataHora);
 }
