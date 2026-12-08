@@ -1,11 +1,140 @@
 package br.com.equipe10.ponto.service;
 
+import br.com.equipe10.ponto.dto.RegistroPontoRequest;
+import br.com.equipe10.ponto.dto.RegistroPontoResponse;
+import br.com.equipe10.ponto.exception.RecursoNaoEncontradoException;
+import br.com.equipe10.ponto.exception.RegraNegocioException;
+import br.com.equipe10.ponto.model.Colaborador;
+import br.com.equipe10.ponto.model.RegistroPonto;
+import br.com.equipe10.ponto.model.enums.OrigemBatida;
+import br.com.equipe10.ponto.model.enums.StatusRegistro;
+import br.com.equipe10.ponto.model.enums.TipoBatida;
+import br.com.equipe10.ponto.repository.ColaboradorRepository;
+import br.com.equipe10.ponto.repository.RegistroPontoRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Duration;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.Set;
 
 @Service
 @Transactional
 public class RegistroPontoService {
 
-    // TODO (Isabela): registrar batida e aplicar regras de negocio (bloqueiam e sinalizam)
+    static final Duration INTERVALO_MINIMO_ENTRE_BATIDAS = Duration.ofMinutes(2);
+
+    private final RegistroPontoRepository repository;
+    private final ColaboradorRepository colaboradorRepository;
+
+    public RegistroPontoService(RegistroPontoRepository repository,
+                                ColaboradorRepository colaboradorRepository) {
+        this.repository = repository;
+        this.colaboradorRepository = colaboradorRepository;
+    }
+
+    public RegistroPontoResponse registrar(RegistroPontoRequest request) {
+        LocalDateTime dataHora = request.dataHora() != null ? request.dataHora() : LocalDateTime.now();
+        OrigemBatida origem = request.origem() != null ? request.origem() : OrigemBatida.WEB;
+        String justificativa = (request.justificativa() == null || request.justificativa().isBlank())
+                ? null : request.justificativa().trim();
+
+        validarJustificativa(origem, justificativa);
+        validarDataNoFuturo(dataHora);
+        Colaborador colaborador = buscarColaborador(request.colaboradorId());
+        validarColaboradorAtivo(colaborador);
+        validarBatidaDuplicada(colaborador.getId(), dataHora);
+        validarSequencia(colaborador.getId(), request.tipo(), dataHora);
+
+        RegistroPonto registro = new RegistroPonto();
+        registro.setColaborador(colaborador);
+        registro.setDataHora(dataHora);
+        registro.setTipo(request.tipo());
+        registro.setOrigem(origem);
+        registro.setJustificativa(justificativa);
+        registro.setStatus(StatusRegistro.NORMAL);
+        registro = repository.save(registro);
+
+        return RegistroPontoResponse.from(registro);
+    }
+
+    @Transactional(readOnly = true)
+    public List<RegistroPontoResponse> listarDoDia(Long colaboradorId, LocalDate data) {
+        buscarColaborador(colaboradorId);
+        LocalDate dia = data != null ? data : LocalDate.now();
+        return repository.findByColaboradorIdAndDataHoraBetweenOrderByDataHoraAsc(
+                        colaboradorId, dia.atStartOfDay(), dia.atTime(LocalTime.MAX))
+                .stream().map(RegistroPontoResponse::from).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public RegistroPontoResponse buscarPorId(Long id) {
+        return repository.findById(id)
+                .map(RegistroPontoResponse::from)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Registro de ponto não encontrado: " + id));
+    }
+
+    private void validarJustificativa(OrigemBatida origem, String justificativa) {
+        if (origem == OrigemBatida.AJUSTE_MANUAL && justificativa == null) {
+            throw new RegraNegocioException("Ajuste manual exige justificativa.");
+        }
+    }
+
+    private void validarDataNoFuturo(LocalDateTime dataHora) {
+        if (dataHora.isAfter(LocalDateTime.now())) {
+            throw new RegraNegocioException("A batida não pode ser registrada no futuro.");
+        }
+    }
+
+    private void validarColaboradorAtivo(Colaborador colaborador) {
+        if (!colaborador.isAtivo()) {
+            throw new RegraNegocioException("Colaborador inativo não pode registrar ponto.");
+        }
+    }
+
+    private void validarBatidaDuplicada(Long colaboradorId, LocalDateTime dataHora) {
+        repository.findFirstByColaboradorIdAndDataHoraLessThanEqualOrderByDataHoraDesc(colaboradorId, dataHora)
+                .ifPresent(anterior -> {
+                    Duration diferenca = Duration.between(anterior.getDataHora(), dataHora);
+                    if (diferenca.compareTo(INTERVALO_MINIMO_ENTRE_BATIDAS) < 0) {
+                        throw new RegraNegocioException(
+                                "Batida duplicada: a anterior foi há menos de 2 minutos ("
+                                        + anterior.getDataHora() + ").");
+                    }
+                });
+    }
+
+    private void validarSequencia(Long colaboradorId, TipoBatida tipo, LocalDateTime dataHora) {
+        List<RegistroPonto> batidasDoDia = repository.findByColaboradorIdAndDataHoraBetweenOrderByDataHoraAsc(
+                colaboradorId, dataHora.toLocalDate().atStartOfDay(), dataHora);
+
+        TipoBatida ultima = batidasDoDia.isEmpty() ? null : batidasDoDia.get(batidasDoDia.size() - 1).getTipo();
+        Set<TipoBatida> permitidas = proximasPermitidas(ultima);
+
+        if (!permitidas.contains(tipo)) {
+            String esperado = permitidas.isEmpty() ? "nenhuma (a jornada do dia já foi encerrada)" : permitidas.toString();
+            throw new RegraNegocioException(
+                    "Sequência de batidas inválida: esperado " + esperado + ", recebido " + tipo + ".");
+        }
+    }
+
+    static Set<TipoBatida> proximasPermitidas(TipoBatida ultima) {
+        if (ultima == null) {
+            return Set.of(TipoBatida.ENTRADA);
+        }
+        return switch (ultima) {
+            case ENTRADA -> Set.of(TipoBatida.SAIDA_INTERVALO);
+            case SAIDA_INTERVALO -> Set.of(TipoBatida.RETORNO_INTERVALO);
+            case RETORNO_INTERVALO -> Set.of(TipoBatida.SAIDA);
+            case SAIDA -> Set.of();
+        };
+    }
+
+    private Colaborador buscarColaborador(Long colaboradorId) {
+        return colaboradorRepository.findById(colaboradorId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Colaborador não encontrado: " + colaboradorId));
+    }
 }
