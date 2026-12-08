@@ -1,14 +1,56 @@
 package br.com.equipe10.ponto.exception;
 
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import java.time.LocalDateTime;
+import java.util.List;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    // TODO (Clara): um @ExceptionHandler para cada caso, devolvendo ErroResponse:
-    //   RegraNegocioException              -> 422
-    //   RecursoNaoEncontradoException      -> 404
-    //   MethodArgumentNotValidException    -> 400 (listar campos invalidos em "detalhes")
-    //   HttpMessageNotReadableException    -> 400
-    //   Exception (qualquer outra)         -> 500 com mensagem amigavel
+@ExceptionHandler(RegraNegocioException.class)
+    public ResponseEntity<ErroResponse> handleRegraNegocio(RegraNegocioException ex) {
+    ErroResponse erro = new ErroResponse(
+            422, "Não foi possível concluir sua solicitação. Verifique as informações e tente novamente.", List.of(), LocalDateTime.now());
+    return ResponseEntity.status(422).body(erro);
+}
+
+@ExceptionHandler(RecursoNaoEncontradoException.class)
+    public ResponseEntity<ErroResponse> handleNaoEncontrado(RecursoNaoEncontradoException ex) {
+    ErroResponse erro = new ErroResponse(
+            404, "Recurso solicitado não encontrado.", List.of(), LocalDateTime.now());
+    return ResponseEntity.status(404).body(erro);
+}
+
+@ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErroResponse> handleValidacao(MethodArgumentNotValidException ex) {
+    List<String> detalhes = ex.getBindingResult()
+            .getFieldErrors()
+            .stream()
+            .map(erro -> erro.getField() + ": " + erro.getDefaultMessage())
+            .toList();
+    ErroResponse erro = new ErroResponse(
+            400, "Dados inválidos", detalhes, LocalDateTime.now());
+
+    return ResponseEntity.status(400).body(erro);
+}
+
+@ExceptionHandler(HttpMessageNotReadableException.class)
+public ResponseEntity<ErroResponse> handleJsonInvalido(HttpMessageNotReadableException ex) {
+    ErroResponse erro = new ErroResponse(
+            400, "Corpo da requisição inválido", List.of(), LocalDateTime.now());
+    return ResponseEntity.status(400).body(erro);
+}
+
+@ExceptionHandler(Exception.class)
+    public ResponseEntity<ErroResponse> handleErroInterno(Exception ex) {
+    ErroResponse erro = new ErroResponse(
+            500, "Erro interno, tente novamente mais tarde.", List.of(), LocalDateTime.now());
+    return ResponseEntity.status(500).body(erro);
+}
+
 }
