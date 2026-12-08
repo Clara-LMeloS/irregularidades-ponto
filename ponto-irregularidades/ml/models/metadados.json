@@ -1,0 +1,21 @@
+{
+  "modelo": "Random Forest",
+  "limiar": 0.55,
+  "features": [
+    "dia_semana",
+    "minutos_atraso",
+    "desvio_entrada_habitual",
+    "duracao_intervalo_min",
+    "horas_trabalhadas",
+    "horas_interjornada",
+    "ajuste_manual",
+    "segundos_zerados",
+    "origem"
+  ],
+  "metricas_teste": {
+    "precisao": 0.932,
+    "recall": 0.798,
+    "f1": 0.86,
+    "f2": 0.821
+  }
+}
