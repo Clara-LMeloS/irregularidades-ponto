@@ -19,13 +19,15 @@ spring:
       ddl-auto: update
     show-sql: true
   ai:
+    retry:
+      max-attempts: 2 # o padrão (10) deixaria o chat travado por minutos
     openai:
       # A chave vem da variavel de ambiente. NUNCA escreva a chave aqui.
       api-key: ${GROQ_API_KEY:coloque_sua_chave_aqui}
       base-url: https://api.groq.com/openai
       chat:
         options:
-          model: llama-3.3-70b-versatile
+          model: openai/gpt-oss-120b
           temperature: 0.4
     model:
       embedding: none
