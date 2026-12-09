@@ -1,5 +1,6 @@
 package br.com.equipe10.ponto.service;
 
+import br.com.equipe10.ponto.dto.JornadaRequest;
 import br.com.equipe10.ponto.dto.JornadaResponse;
 import br.com.equipe10.ponto.exception.RecursoNaoEncontradoException;
 import br.com.equipe10.ponto.model.Jornada;
@@ -10,10 +11,13 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -55,5 +59,15 @@ class JornadaServiceTest {
         assertThrows(RecursoNaoEncontradoException.class, () -> jornadaService.buscarPorId(99L));
 
     }
+
+    @Test
+    void criarSalvaJornada(){
+        JornadaRequest request = new JornadaRequest("Jornada padrão", LocalTime.of(8,0), LocalTime.of(17,0), 480, 60, 5);
+        when(jornadaRepository.save(any(Jornada.class))).thenAnswer(i -> i.getArgument(0));
+        JornadaResponse resultado = jornadaService.criar(request);
+        assertEquals("Jornada padrão", resultado.descricao());
+        verify(jornadaRepository).save(any(Jornada.class));
+    }
+
 
 }
