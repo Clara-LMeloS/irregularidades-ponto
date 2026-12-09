@@ -18,6 +18,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -27,6 +28,9 @@ import java.util.Set;
 public class RegistroPontoService {
 
     static final Duration INTERVALO_MINIMO_ENTRE_BATIDAS = Duration.ofMinutes(2);
+    static final Duration PAUSA_QUE_ABRE_NOVA_JORNADA = Duration.ofHours(11);
+    private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM");
 
     private final RegistroPontoRepository repository;
     private final ColaboradorRepository colaboradorRepository;
@@ -131,29 +135,42 @@ public class RegistroPontoService {
     }
 
     private void validarBatidaDuplicada(Long colaboradorId, LocalDateTime dataHora) {
-        repository.findFirstByColaboradorIdAndDataHoraLessThanEqualOrderByDataHoraDesc(colaboradorId, dataHora)
-                .ifPresent(anterior -> {
-                    Duration diferenca = Duration.between(anterior.getDataHora(), dataHora);
-                    if (diferenca.compareTo(INTERVALO_MINIMO_ENTRE_BATIDAS) < 0) {
-                        throw new RegraNegocioException(
-                                "Batida duplicada: a anterior foi há menos de 2 minutos ("
-                                        + anterior.getDataHora() + ").");
-                    }
-                });
+        Optional<RegistroPonto> anterior = batidaAnterior(colaboradorId, dataHora);
+        Optional<RegistroPonto> seguinte = batidaSeguinte(colaboradorId, dataHora);
+
+        for (Optional<RegistroPonto> vizinha : List.of(anterior, seguinte)) {
+            vizinha.ifPresent(b -> {
+                Duration diferenca = Duration.between(b.getDataHora(), dataHora).abs();
+                if (diferenca.compareTo(INTERVALO_MINIMO_ENTRE_BATIDAS) < 0) {
+                    throw new RegraNegocioException(
+                            "Batida duplicada: já existe uma batida " + quando(b.getDataHora(), dataHora)
+                                    + ". O intervalo mínimo entre batidas é de 2 minutos.");
+                }
+            });
+        }
     }
 
     private void validarSequencia(Long colaboradorId, TipoBatida tipo, LocalDateTime dataHora) {
-        List<RegistroPonto> batidasDoDia = repository.findByColaboradorIdAndDataHoraBetweenOrderByDataHoraAsc(
-                colaboradorId, dataHora.toLocalDate().atStartOfDay(), dataHora);
+        Optional<RegistroPonto> anterior = batidaAnterior(colaboradorId, dataHora)
+                .filter(b -> mesmaJornada(b.getDataHora(), dataHora));
 
-        TipoBatida ultima = batidasDoDia.isEmpty() ? null : batidasDoDia.get(batidasDoDia.size() - 1).getTipo();
-        Set<TipoBatida> permitidas = proximasPermitidas(ultima);
-
+        Set<TipoBatida> permitidas = proximasPermitidas(anterior.map(RegistroPonto::getTipo).orElse(null));
         if (!permitidas.contains(tipo)) {
-            String esperado = permitidas.isEmpty() ? "nenhuma (a jornada do dia já foi encerrada)" : permitidas.toString();
-            throw new RegraNegocioException(
-                    "Sequência de batidas inválida: esperado " + esperado + ", recebido " + tipo + ".");
+            String motivo = anterior
+                    .map(b -> "depois de " + nome(b.getTipo()) + " " + quando(b.getDataHora(), dataHora)
+                            + ", a próxima batida deve ser " + nomes(permitidas) + ".")
+                    .orElse("a jornada deve começar com uma Entrada.");
+            throw new RegraNegocioException("Sequência de batidas inválida: " + motivo);
         }
+
+        batidaSeguinte(colaboradorId, dataHora)
+                .filter(b -> mesmaJornada(dataHora, b.getDataHora()))
+                .filter(b -> !proximasPermitidas(tipo).contains(b.getTipo()))
+                .ifPresent(b -> {
+                    throw new RegraNegocioException("Sequência de batidas inválida: já existe "
+                            + nome(b.getTipo()) + " " + quando(b.getDataHora(), dataHora)
+                            + ", que não pode vir depois de " + nome(tipo) + ".");
+                });
     }
 
     static Set<TipoBatida> proximasPermitidas(TipoBatida ultima) {
@@ -161,11 +178,44 @@ public class RegistroPontoService {
             return Set.of(TipoBatida.ENTRADA);
         }
         return switch (ultima) {
-            case ENTRADA -> Set.of(TipoBatida.SAIDA_INTERVALO);
+            case ENTRADA -> Set.of(TipoBatida.SAIDA_INTERVALO, TipoBatida.SAIDA);
             case SAIDA_INTERVALO -> Set.of(TipoBatida.RETORNO_INTERVALO);
             case RETORNO_INTERVALO -> Set.of(TipoBatida.SAIDA);
-            case SAIDA -> Set.of();
+            case SAIDA -> Set.of(TipoBatida.ENTRADA);
         };
+    }
+
+    static boolean mesmaJornada(LocalDateTime antes, LocalDateTime depois) {
+        return Duration.between(antes, depois).abs().compareTo(PAUSA_QUE_ABRE_NOVA_JORNADA) <= 0;
+    }
+
+    private Optional<RegistroPonto> batidaAnterior(Long colaboradorId, LocalDateTime dataHora) {
+        return repository.findFirstByColaboradorIdAndDataHoraLessThanEqualOrderByDataHoraDesc(colaboradorId, dataHora);
+    }
+
+    private Optional<RegistroPonto> batidaSeguinte(Long colaboradorId, LocalDateTime dataHora) {
+        return repository.findFirstByColaboradorIdAndDataHoraGreaterThanOrderByDataHoraAsc(colaboradorId, dataHora);
+    }
+
+    static String nome(TipoBatida tipo) {
+        return switch (tipo) {
+            case ENTRADA -> "Entrada";
+            case SAIDA_INTERVALO -> "Saída para o intervalo";
+            case RETORNO_INTERVALO -> "Retorno do intervalo";
+            case SAIDA -> "Saída";
+        };
+    }
+
+    private static String nomes(Set<TipoBatida> tipos) {
+        return tipos.stream().sorted().map(RegistroPontoService::nome)
+                .reduce((a, b) -> a + " ou " + b).orElse("");
+    }
+
+    static String quando(LocalDateTime batida, LocalDateTime referencia) {
+        String hora = "às " + batida.format(HORA);
+        return batida.toLocalDate().equals(referencia.toLocalDate())
+                ? hora
+                : "em " + batida.format(DIA) + " " + hora;
     }
 
     private Colaborador buscarColaborador(Long colaboradorId) {
