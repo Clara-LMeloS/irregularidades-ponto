@@ -1,5 +1,9 @@
 package br.com.equipe10.ponto.exception;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.ai.retry.NonTransientAiException;
+import org.springframework.ai.retry.TransientAiException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -7,6 +11,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
@@ -14,6 +19,8 @@ import java.util.List;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(RegraNegocioException.class)
     public ResponseEntity<ErroResponse> handleRegraNegocio(
@@ -120,6 +127,16 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(
                 ex.getStatusCode()
         ).body(erro);
+    }
+
+    /** Falha ao falar com o Groq: chave inválida, limite de uso, modelo fora do ar ou sem internet. */
+    @ExceptionHandler({NonTransientAiException.class, TransientAiException.class, RestClientException.class})
+    public ResponseEntity<ErroResponse> handleAssistenteIndisponivel(Exception ex) {
+        log.error("Falha ao chamar o Groq", ex);
+        ErroResponse erro = new ErroResponse(
+                503, "A assistente está indisponível no momento. Tente novamente em instantes.",
+                List.of(), LocalDateTime.now());
+        return ResponseEntity.status(503).body(erro);
     }
 
     @ExceptionHandler(Exception.class)

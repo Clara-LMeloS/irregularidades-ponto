@@ -127,6 +127,14 @@ public class SecurityConfig {
                                 "FUNCIONARIO"
                         )
 
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/api/chat"
+                        ).hasAnyRole(
+                                "EMPRESA",
+                                "FUNCIONARIO"
+                        )
+
                         .anyRequest().denyAll()
                 )
 
