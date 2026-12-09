@@ -69,5 +69,14 @@ class JornadaServiceTest {
         verify(jornadaRepository).save(any(Jornada.class));
     }
 
+    @Test
+    void atualizarAlteraDadosDaJornada() {
+        Jornada jornada = new Jornada();
+        jornada.setId(1L);
+        when(jornadaRepository.findById(1L)).thenReturn(Optional.of(jornada));
+        JornadaRequest jornadaRequest = new JornadaRequest("Jornada atualizada", LocalTime.of(9,0), LocalTime.of(18,0), 480, 60, 5);
+        JornadaResponse resultado = jornadaService.atualizar(1L, jornadaRequest);
+        assertEquals("Jornada atualizada", resultado.descricao());
+    }
 
 }
