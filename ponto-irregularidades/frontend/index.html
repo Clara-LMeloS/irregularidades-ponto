@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Elas em Ponto | Jornada e irregularidades</title>
+    <link rel="icon" href="assets/gato.webp">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+
+</head>
+<body>
+
+<section id="carga" class="tela on" aria-label="Carregando">
+    <div>
+        <img class="mascote-carga" src="assets/gato.webp" alt="" >
+        <p>Carregando<i>.</i><i>.</i><i>.</i></p>
+    </div>
+</section>
+
+<section id="login" class="tela">
+    <div class="login-wrap">
+        <img class="logo-login" src="assets/logo.webp" alt="Elas em Ponto">
+        <form class="auth" id="formLogin">
+            <h1>Bem-Vindos</h1>
+            <div class="perfis" role="group" aria-label="Tipo de acesso">
+                <button type="button" data-perfil="funcionario" aria-pressed="false">Funcionário</button>
+                <button type="button" data-perfil="empresa" aria-pressed="true">Empresa</button>
+            </div>
+            <label>E-mail<input name="email" type="email" required autocomplete="username"></label>
+            <label>Senha<input name="senha" type="password" required autocomplete="current-password"></label>
+            <div class="linha-senha"><button type="button" class="link" id="esqueci">Esqueci a senha</button></div>
+            <p class="erro" role="alert"></p>
+            <button class="btn">Entrar</button>
+            <div class="ou">ou</div>
+            <button type="button" class="google" id="google">
+                <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+                Entrar com Google
+            </button>
+        </form>
+    </div>
+</section>
+
+<section id="registro" class="tela">
+    <form class="auth" id="formReg">
+        <h1>Criar conta empresarial</h1>
+        <p>Leva menos de um minuto.</p>
+        <label>Nome<input name="nome" required maxlength="120" autocomplete="name"></label>
+        <label>E-mail<input name="email" type="email" required autocomplete="email"></label>
+        <label>Matrícula<input name="matricula" required maxlength="20"></label>
+        <label>Senha (mínimo 8 caracteres)<input name="senha" type="password" required minlength="8" autocomplete="new-password"></label>
+        <p class="erro" role="alert"></p>
+        <button class="btn">Criar conta</button>
+        <p class="troca">Já tem conta? <button type="button" class="link" data-ir="login">Entrar</button></p>
+    </form>
+</section>
+
+<div id="app">
+    <header class="nav">
+        <img class="logo-nav" src="assets/logo.webp" alt="Elas em Ponto">
+        <button class="t" data-v="painel" aria-current="page">Painel</button>
+        <button class="t" data-v="colaboradores">Colaboradores</button>
+        <button class="t" data-v="batidas">Batidas</button>
+        <div class="quem"><span>Logado como <strong id="quemNome"></strong></span><div class="av" id="av"></div><button class="link" id="sair">Sair</button></div>
+    </header>
+    <main>
+        <section id="ponto" class="view">
+            <div class="hero"><h1>Olá, <span id="pNome"></span>.</h1><p>Registre a sua batida de ponto.</p></div>
+            <div class="vidro relogio">
+                <img class="mascote-ponto" src="assets/gato.webp" alt="">
+                <p class="data" id="pData"></p>
+                <p class="hora" id="pHora">--:--:--</p>
+                <label class="campo-tipo">Qual ponto você quer registrar?
+                    <select id="tipoPontoFuncionario" aria-label="Tipo de ponto do funcionário">
+                        <option value="ENTRADA">Entrada</option>
+                        <option value="SAIDA_ALMOCO">Saída para o intervalo</option>
+                        <option value="RETORNO_ALMOCO">Retorno do intervalo</option>
+                        <option value="SAIDA">Saída</option>
+                    </select>
+                </label>
+                <button class="btn grande" id="bater">Registrar ponto selecionado</button>
+                <p class="dica" id="pDica"></p>
+                <p class="status-jornada" id="statusJornada"></p>
+            </div>
+            <h3>Suas batidas de hoje</h3>
+            <div class="panel" id="tabMinhas"></div>
+        </section>
+
+        <section id="painel" class="view on">
+            <div class="hero"><h1>Olá, <span id="heroNome"></span>.</h1><p id="heroSub"></p></div>
+            <div class="cards">
+                <div class="vidro go" data-v="colaboradores" tabindex="0"><i class="dot" style="background:var(--cyan)"></i><b id="nColab">0</b><span>colaboradores</span></div>
+                <div class="vidro go" data-v="batidas" tabindex="0"><i class="dot" style="background:var(--blue)"></i><b id="nHoje">0</b><span>batidas hoje</span></div>
+                <div class="vidro go" data-alvo="tabIrreg" tabindex="0"><i class="dot" style="background:var(--pink)"></i><b id="nIrreg">0</b><span>irregularidades</span></div>
+            </div>
+            <h3>Registros com indício de irregularidade</h3>
+            <div class="panel" id="tabIrreg"></div>
+        </section>
+
+        <section id="colaboradores" class="view">
+            <h2>Colaboradores</h2>
+            <form class="linha" id="formColab">
+                <label>Nome<input name="nome" required maxlength="120"></label>
+                <label>Matrícula<input name="matricula" required maxlength="20"></label>
+                <label>Cargo<select name="cargo" required><option>Analista de RH</option><option>Desenvolvedor</option><option>Designer</option><option>Suporte</option></select></label>
+                <button class="btn">Cadastrar</button>
+            </form>
+            <h3>Horários por cargo</h3>
+            <div class="cards" id="horarios"></div>
+            <h3>Equipe</h3>
+            <div class="filtro-cargo"><label>Filtrar por profissão<select id="filtroColab"><option value="">Todas as profissões</option></select></label><span id="totalColab" aria-live="polite"></span></div>
+            <div class="panel" id="tabColab"></div>
+        </section>
+
+        <section id="batidas" class="view">
+            <h2>Batidas</h2>
+            <div class="filtro-cargo"><label>Filtrar por profissão<select id="filtroBatidas"><option value="">Todas as profissões</option></select></label><span id="totalBatidas" aria-live="polite"></span></div>
+            <form class="linha" id="formBatida">
+                <label>Colaborador<select name="colaboradorId" id="selBatida" required></select></label>
+                <label>Tipo<select name="tipo"><option value="ENTRADA">Entrada</option><option value="SAIDA_ALMOCO">Saída para o almoço</option><option value="RETORNO_ALMOCO">Retorno do almoço</option><option value="SAIDA">Saída</option></select></label>
+                <label>Data e hora<input name="dataHora" type="datetime-local" required></label>
+                <button class="btn">Registrar</button>
+            </form>
+            <h3>Cartão do dia</h3>
+            <form class="linha" onsubmit="return false">
+                <label>Colaborador<select id="cartaoColab"></select></label>
+                <label>Dia<input type="date" id="cartaoDia"></label>
+            </form>
+            <div class="cartao" id="cartao"></div>
+            <h3>Todas as batidas</h3>
+            <div class="panel" id="tabBatidas"></div>
+        </section>
+
+    </main>
+    <button class="bola" id="bola" aria-label="Abrir chat com a Javínia" aria-expanded="false"><img src="assets/javinia-chat.png" alt="Javínia"></button>
+    <div class="chat" id="chat" role="dialog" aria-label="Chat com a Javínia">
+        <header><img src="assets/javinia-chat.png" alt="Javínia"> Javínia <button id="fechar" aria-label="Fechar chat">×</button></header>
+        <div class="msgs" id="msgs" aria-live="polite"></div>
+        <form id="formChat"><input id="txtChat" placeholder="Ou escreva sua pergunta" aria-label="Sua pergunta" required autocomplete="off"><button class="btn">Enviar</button></form>
+    </div>
+</div>
+<div id="aviso" aria-live="assertive"></div>
+
+<script src="js/app.js"></script>
+
+</body>
+</html>
