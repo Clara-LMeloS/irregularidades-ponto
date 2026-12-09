@@ -16,6 +16,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import br.com.equipe10.ponto.model.Jornada;
+import java.time.LocalTime;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -39,15 +41,32 @@ class RegistroPontoServiceTest {
     @Mock
     private ColaboradorRepository colaboradorRepository;
 
+    @Mock
+    private OcorrenciaService ocorrenciaService;
+
     @InjectMocks
     private RegistroPontoService service;
 
     private Colaborador colaborador(boolean ativo) {
+
+        Jornada jornada = new Jornada();
+
+        jornada.setId(1L);
+        jornada.setDescricao("Jornada padrão de testes");
+        jornada.setHoraEntrada(LocalTime.of(8, 0));
+        jornada.setHoraSaida(LocalTime.of(17, 0));
+        jornada.setCargaHorariaDiariaMin(480);
+        jornada.setIntervaloMinimoMin(60);
+        jornada.setToleranciaMin(5);
+
         Colaborador c = new Colaborador();
+
         c.setId(1L);
         c.setNome("Isabela Souza");
         c.setMatricula("1003");
         c.setAtivo(ativo);
+        c.setJornada(jornada);
+
         return c;
     }
 

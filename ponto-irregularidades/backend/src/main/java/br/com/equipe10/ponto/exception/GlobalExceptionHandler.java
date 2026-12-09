@@ -6,45 +6,79 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.server.ResponseStatusException;
+
 import java.time.LocalDateTime;
 import java.util.List;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-@ExceptionHandler(RegraNegocioException.class)
-    public ResponseEntity<ErroResponse> handleRegraNegocio(RegraNegocioException ex) {
-    ErroResponse erro = new ErroResponse(
-            422, ex.getMessage(), List.of(), LocalDateTime.now());
-    return ResponseEntity.status(422).body(erro);
-}
+    @ExceptionHandler(RegraNegocioException.class)
+    public ResponseEntity<ErroResponse> handleRegraNegocio(
+            RegraNegocioException ex) {
 
-@ExceptionHandler(RecursoNaoEncontradoException.class)
-    public ResponseEntity<ErroResponse> handleNaoEncontrado(RecursoNaoEncontradoException ex) {
-    ErroResponse erro = new ErroResponse(
-            404, ex.getMessage(), List.of(), LocalDateTime.now());
-    return ResponseEntity.status(404).body(erro);
-}
+        ErroResponse erro = new ErroResponse(
+                422,
+                ex.getMessage(),
+                List.of(),
+                LocalDateTime.now()
+        );
 
-@ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErroResponse> handleValidacao(MethodArgumentNotValidException ex) {
-    List<String> detalhes = ex.getBindingResult()
-            .getFieldErrors()
-            .stream()
-            .map(erro -> erro.getField() + ": " + erro.getDefaultMessage())
-            .toList();
-    ErroResponse erro = new ErroResponse(
-            400, "Dados inválidos.", detalhes, LocalDateTime.now());
+        return ResponseEntity.status(422).body(erro);
+    }
 
-    return ResponseEntity.status(400).body(erro);
-}
+    @ExceptionHandler(RecursoNaoEncontradoException.class)
+    public ResponseEntity<ErroResponse> handleNaoEncontrado(
+            RecursoNaoEncontradoException ex) {
 
-@ExceptionHandler(HttpMessageNotReadableException.class)
-public ResponseEntity<ErroResponse> handleJsonInvalido(HttpMessageNotReadableException ex) {
-    ErroResponse erro = new ErroResponse(
-            400, "Corpo da requisição inválido.", List.of(), LocalDateTime.now());
-    return ResponseEntity.status(400).body(erro);
-}
+        ErroResponse erro = new ErroResponse(
+                404,
+                ex.getMessage(),
+                List.of(),
+                LocalDateTime.now()
+        );
+
+        return ResponseEntity.status(404).body(erro);
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErroResponse> handleValidacao(
+            MethodArgumentNotValidException ex) {
+
+        List<String> detalhes = ex.getBindingResult()
+                .getFieldErrors()
+                .stream()
+                .map(erro -> erro.getField()
+                        + ": "
+                        + erro.getDefaultMessage())
+                .toList();
+
+        ErroResponse erro = new ErroResponse(
+                400,
+                "Dados inválidos.",
+                detalhes,
+                LocalDateTime.now()
+        );
+
+        return ResponseEntity.status(400).body(erro);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErroResponse> handleJsonInvalido(
+            HttpMessageNotReadableException ex) {
+
+        ErroResponse erro = new ErroResponse(
+                400,
+                "Corpo da requisição inválido.",
+                List.of(),
+                LocalDateTime.now()
+        );
+
+        return ResponseEntity.status(400).body(erro);
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ErroResponse> handleIntegridade(
             DataIntegrityViolationException ex) {
@@ -58,11 +92,47 @@ public ResponseEntity<ErroResponse> handleJsonInvalido(HttpMessageNotReadableExc
 
         return ResponseEntity.status(409).body(erro);
     }
-@ExceptionHandler(Exception.class)
-    public ResponseEntity<ErroResponse> handleErroInterno(Exception ex) {
-    ErroResponse erro = new ErroResponse(
-            500, "Erro interno, tente novamente mais tarde.", List.of(), LocalDateTime.now());
-    return ResponseEntity.status(500).body(erro);
-}
 
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ErroResponse> handleAcesso() {
+
+        ErroResponse erro = new ErroResponse(
+                403,
+                "Acesso negado.",
+                List.of(),
+                LocalDateTime.now()
+        );
+
+        return ResponseEntity.status(403).body(erro);
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ErroResponse> handleStatus(
+            ResponseStatusException ex) {
+
+        ErroResponse erro = new ErroResponse(
+                ex.getStatusCode().value(),
+                ex.getReason(),
+                List.of(),
+                LocalDateTime.now()
+        );
+
+        return ResponseEntity.status(
+                ex.getStatusCode()
+        ).body(erro);
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ErroResponse> handleErroInterno(
+            Exception ex) {
+
+        ErroResponse erro = new ErroResponse(
+                500,
+                "Erro interno, tente novamente mais tarde.",
+                List.of(),
+                LocalDateTime.now()
+        );
+
+        return ResponseEntity.status(500).body(erro);
+    }
 }

@@ -61,20 +61,30 @@ class OcorrenciaServiceTest {
 
     @Test
     void listarAbertasSemFiltroDevolveTodasAsAbertas() {
-        when(repository.findByResolvidaFalseOrderByCriadaEmDesc()).thenReturn(List.of(ocorrencia(1L, false)));
 
-        List<OcorrenciaResponse> resultado = service.listarAbertas(null);
+        Ocorrencia aberta = ocorrencia(1L, false);
+
+        when(repository.findByResolvidaFalseOrderByCriadaEmDesc())
+                .thenReturn(List.of(aberta));
+
+        List<OcorrenciaResponse> resultado =
+                service.listarAbertas(null);
 
         assertEquals(1, resultado.size());
         assertEquals("Ana Ribeiro", resultado.get(0).colaboradorNome());
         assertEquals("1001", resultado.get(0).matricula());
-        verify(repository, never()).findByResolvidaFalseAndRegistroColaboradorIdOrderByCriadaEmDesc(any());
+
+        verify(repository, never())
+                .findByResolvidaFalseAndRegistroColaboradorIdOrderByCriadaEmDesc(any());
     }
 
     @Test
     void listarAbertasComColaboradorUsaAConsultaFiltrada() {
+
+        Ocorrencia aberta = ocorrencia(1L, false);
+
         when(repository.findByResolvidaFalseAndRegistroColaboradorIdOrderByCriadaEmDesc(7L))
-                .thenReturn(List.of(ocorrencia(1L, false)));
+                .thenReturn(List.of(aberta));
 
         assertEquals(1, service.listarAbertas(7L).size());
     }
@@ -100,10 +110,19 @@ class OcorrenciaServiceTest {
 
     @Test
     void resolverOcorrenciaJaResolvidaLancaRegraDeNegocio() {
-        when(repository.findById(1L)).thenReturn(Optional.of(ocorrencia(1L, true)));
 
-        RegraNegocioException erro = assertThrows(RegraNegocioException.class, () -> service.resolver(1L));
+        Ocorrencia resolvida = ocorrencia(1L, true);
+
+        when(repository.findById(1L))
+                .thenReturn(Optional.of(resolvida));
+
+        RegraNegocioException erro = assertThrows(
+                RegraNegocioException.class,
+                () -> service.resolver(1L)
+        );
+
         assertTrue(erro.getMessage().contains("já foi resolvida"));
+
         verify(repository, never()).save(any());
     }
 
