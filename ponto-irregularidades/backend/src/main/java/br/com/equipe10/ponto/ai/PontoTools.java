@@ -4,6 +4,7 @@ import br.com.equipe10.ponto.exception.RecursoNaoEncontradoException;
 import br.com.equipe10.ponto.model.Colaborador;
 import br.com.equipe10.ponto.model.Jornada;
 import br.com.equipe10.ponto.repository.ColaboradorRepository;
+import br.com.equipe10.ponto.security.Acesso;
 import br.com.equipe10.ponto.service.OcorrenciaService;
 import br.com.equipe10.ponto.service.RegistroPontoService;
 import org.springframework.ai.tool.annotation.Tool;
@@ -15,6 +16,7 @@ import java.util.List;
 
 /**
  * Consultas que a Clara pode fazer no sistema. São todas só de leitura.
+ * Funcionário só consulta os próprios dados; a empresa consulta todos (ver Acesso).
  * Tudo o que sai daqui é enviado ao Groq: por isso não devolvemos CPF nem e-mail.
  */
 @Component
@@ -34,13 +36,16 @@ public class PontoTools {
     private final ColaboradorRepository colaboradorRepository;
     private final RegistroPontoService registroPontoService;
     private final OcorrenciaService ocorrenciaService;
+    private final Acesso acesso;
 
     public PontoTools(ColaboradorRepository colaboradorRepository,
                       RegistroPontoService registroPontoService,
-                      OcorrenciaService ocorrenciaService) {
+                      OcorrenciaService ocorrenciaService,
+                      Acesso acesso) {
         this.colaboradorRepository = colaboradorRepository;
         this.registroPontoService = registroPontoService;
         this.ocorrenciaService = ocorrenciaService;
+        this.acesso = acesso;
     }
 
     @Tool(description = "Busca o cadastro de um colaborador e a jornada de trabalho dele pela matrícula")
@@ -78,8 +83,10 @@ public class PontoTools {
     }
 
     private Colaborador encontrar(String matricula) {
-        return colaboradorRepository.findByMatricula(matricula == null ? "" : matricula.trim())
+        Colaborador colaborador = colaboradorRepository.findByMatricula(matricula == null ? "" : matricula.trim())
                 .orElseThrow(() -> new RecursoNaoEncontradoException(
                         "Nenhum colaborador encontrado com a matrícula " + matricula + "."));
+        acesso.limitar(colaborador.getId());
+        return colaborador;
     }
 }
