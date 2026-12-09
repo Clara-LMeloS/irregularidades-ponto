@@ -42,3 +42,14 @@ Exemplo para `POST /predict` (atraso mascarado):
 }
 ```
 Troque `ajuste_manual` para `0` e o resultado passa a ser normal.
+
+## Integração com o backend Java
+
+Ao bater a **SAIDA**, o backend monta os 9 campos a partir das batidas do dia e dos últimos 30 dias e chama `POST /predict`. O código fica no pacote `br.com.equipe10.ponto.ml`.
+
+- O resultado é gravado em `scoreRisco` da batida.
+- Se for irregular, a batida vira `SUSPEITO` e é criada uma ocorrência `PADRAO_SUSPEITO_ML`.
+- Se a API de ML estiver desligada, o ponto é registrado normalmente, sem score.
+- O endereço da API fica em `ml.api.url`, no `application.yml`.
+
+O modelo foi treinado com jornadas de 8h. Para outras cargas horárias, seria preciso retreinar.

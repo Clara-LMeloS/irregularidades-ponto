@@ -4,6 +4,7 @@ import br.com.equipe10.ponto.dto.RegistroPontoRequest;
 import br.com.equipe10.ponto.dto.RegistroPontoResponse;
 import br.com.equipe10.ponto.exception.RecursoNaoEncontradoException;
 import br.com.equipe10.ponto.exception.RegraNegocioException;
+import br.com.equipe10.ponto.ml.AnaliseMlService;
 import br.com.equipe10.ponto.model.Colaborador;
 import br.com.equipe10.ponto.model.RegistroPonto;
 import br.com.equipe10.ponto.model.enums.OrigemBatida;
@@ -43,6 +44,9 @@ class RegistroPontoServiceTest {
 
     @Mock
     private OcorrenciaService ocorrenciaService;
+
+    @Mock
+    private AnaliseMlService analiseMlService;
 
     @InjectMocks
     private RegistroPontoService service;

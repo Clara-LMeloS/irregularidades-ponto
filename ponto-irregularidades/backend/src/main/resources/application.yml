@@ -35,6 +35,11 @@ spring:
         transcription: none
       moderation: none
 
+# API Python do modelo de machine learning (pasta ml/). Se estiver desligada, o ponto funciona sem o score.
+ml:
+  api:
+    url: http://127.0.0.1:8000
+
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
