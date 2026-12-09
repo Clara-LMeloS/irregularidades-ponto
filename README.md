@@ -14,12 +14,12 @@ O sistema detecta esses casos **no momento da batida** e os registra como **ocor
 
 | Integrante | Frente |
 |---|---|
-| Clara | Base do projeto, infraestrutura, erros, regras RN06 a RN09 e vídeo |
-| Júlia | Colaborador e Jornada (CRUD) |
-| Isabela | Registro de ponto e regras de negócio |
-| Ana | Assistente IA (Spring AI + Groq) e integração do front com a API |
-| Sofia | Machine learning |
-| Mary | Documentação, slides, front e segurança (JWT) |
+| [Clara](https://github.com/Clara-LMeloS) | Base do projeto, infraestrutura, erros, regras RN06 a RN09 e vídeo |
+| [Júlia](https://github.com/juliamenger) | Colaborador e Jornada (CRUD) |
+| [Isabela](https://github.com/isabela-molas) | Registro de ponto e regras de negócio |
+| [Ana](https://github.com/anaeuz) | Assistente IA (Spring AI + Groq) e integração do front com a API |
+| [Sofia](https://github.com/sofiabrsd-debug) | Machine learning |
+| [Mary](https://github.com/Maryzix) | Documentação, slides, front e segurança (JWT) |
 
 ## Tecnologias
 
