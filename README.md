@@ -69,9 +69,9 @@ ml/
 | RN04 | Sequência válida: ENTRADA → SAIDA_INTERVALO → RETORNO_INTERVALO → SAIDA | bloqueia | ✅ |
 | RN05 | Batida duplicada (menos de 2 min da anterior) | bloqueia | ✅ |
 | RN06 | Intervalo abaixo do mínimo (CLT art. 71) | gera ocorrência | ✅ |
-| RN07 | Interjornada menor que 11h (CLT art. 66) | gera ocorrência | ⏳ |
-| RN08 | Mais de 2h extras no dia (CLT art. 59) | gera ocorrência | ⏳ |
-| RN09 | Atraso acima da tolerância (CLT art. 58 §1º) | gera ocorrência | ⏳ |
+| RN07 | Interjornada menor que 11h (CLT art. 66) | gera ocorrência | ✅ |
+| RN08 | Mais de 2h extras no dia (CLT art. 59) | gera ocorrência | ✅ |
+| RN09 | Atraso acima da tolerância (CLT art. 58 §1º) | gera ocorrência | ✅ |
 | RN10 | Ajuste manual exige justificativa | bloqueia | ✅ |
 
 ## Como rodar

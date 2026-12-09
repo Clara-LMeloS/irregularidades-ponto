@@ -88,6 +88,21 @@ class EndpointsTest {
     }
 
     @Test
+    void parametroAusenteDevolve400() throws Exception {
+        mvc.perform(get("/api/registros").with(como("EMPRESA")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensagem").value("Informe o parâmetro 'colaboradorId'."));
+    }
+
+    @Test
+    void idOuDataInvalidosDevolvem400() throws Exception {
+        mvc.perform(get("/api/colaboradores/abc").with(como("EMPRESA")))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/registros?colaboradorId=1&data=abc").with(como("EMPRESA")))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void funcionariaNaoListaColaboradores() throws Exception {
         mvc.perform(get("/api/colaboradores").with(como("FUNCIONARIO"))).andExpect(status().isForbidden());
         verifyNoInteractions(colaboradores);

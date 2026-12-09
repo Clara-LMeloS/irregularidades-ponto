@@ -6,12 +6,17 @@ import org.springframework.ai.retry.NonTransientAiException;
 import org.springframework.ai.retry.TransientAiException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
@@ -139,9 +144,50 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(503).body(erro);
     }
 
+    /** Faltou um parâmetro obrigatório na URL. */
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ErroResponse> handleParametroAusente(
+            MissingServletRequestParameterException ex) {
+
+        return erroDoCliente(400, "Informe o parâmetro '" + ex.getParameterName() + "'.");
+    }
+
+    /** Valor no formato errado, como um id com letras ou uma data inválida. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErroResponse> handleParametroInvalido(
+            MethodArgumentTypeMismatchException ex) {
+
+        return erroDoCliente(400, "Valor inválido para '" + ex.getName() + "'.");
+    }
+
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErroResponse> handleUrlInexistente() {
+
+        return erroDoCliente(404, "Endereço não encontrado.");
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErroResponse> handleMetodoNaoPermitido() {
+
+        return erroDoCliente(405, "Método HTTP não permitido para este endereço.");
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErroResponse> handleFormatoNaoSuportado() {
+
+        return erroDoCliente(415, "Envie os dados em JSON (Content-Type: application/json).");
+    }
+
+    private ResponseEntity<ErroResponse> erroDoCliente(int status, String mensagem) {
+        return ResponseEntity.status(status)
+                .body(new ErroResponse(status, mensagem, List.of(), LocalDateTime.now()));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErroResponse> handleErroInterno(
             Exception ex) {
+
+        log.error("Erro interno não tratado", ex);
 
         ErroResponse erro = new ErroResponse(
                 500,

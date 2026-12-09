@@ -8,10 +8,12 @@ target/
 # IntelliJ (guarda configuracoes pessoais, inclusive a chave do Groq)
 .idea/
 *.iml
+out/
+exportToHTML/
 
 # H2 local (banco em arquivo; NAO ignora ml/data, que vai para o GitHub)
 /data/
-backend/data/
+**/backend/data/
 *.mv.db
 *.trace.db
 
