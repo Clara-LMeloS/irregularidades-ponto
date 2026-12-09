@@ -11,7 +11,6 @@ import br.com.equipe10.ponto.model.enums.TipoOcorrencia;
 import br.com.equipe10.ponto.repository.ColaboradorRepository;
 import br.com.equipe10.ponto.repository.RegistroPontoRepository;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -85,6 +84,11 @@ class RegrasDePontoTest {
                 .thenAnswer(i -> {
                     LocalDateTime limite = i.getArgument(1);
                     return ultima(emOrdem().filter(r -> !r.getDataHora().isAfter(limite)));
+                });
+        when(repository.findFirstByColaboradorIdAndDataHoraGreaterThanOrderByDataHoraAsc(anyLong(), any()))
+                .thenAnswer(i -> {
+                    LocalDateTime limite = i.getArgument(1);
+                    return emOrdem().filter(r -> r.getDataHora().isAfter(limite)).findFirst();
                 });
         when(repository.findFirstByColaboradorIdAndTipoAndDataHoraLessThanEqualOrderByDataHoraDesc(
                 anyLong(), any(), any())).thenAnswer(i -> {
@@ -160,10 +164,9 @@ class RegrasDePontoTest {
         conferir(TipoOcorrencia.ATRASO, gera);
     }
 
-    // ---------- problemas conhecidos: tire o @Disabled quando corrigir ----------
+    // ---------- P04 e P05: corrigidos na RN04 ----------
 
     @Test
-    @Disabled("Problema conhecido (P04): quem não faz intervalo não consegue registrar a saída")
     void saidaSemIntervaloEhAceita() {
         bater(ENTRADA, HOJE, "08:00");
 
@@ -171,7 +174,6 @@ class RegrasDePontoTest {
     }
 
     @Test
-    @Disabled("Problema conhecido (P05): turno que passa da meia-noite é recusado")
     void turnoDaNoiteEhAceito() {
         bater(ENTRADA, ONTEM, "22:00");
 

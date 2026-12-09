@@ -98,11 +98,6 @@ class RegistroPontoServiceTest {
                 .thenReturn(ultima);
     }
 
-    private void prepararBatidasDoDia(RegistroPonto... anteriores) {
-        when(repository.findByColaboradorIdAndDataHoraBetweenOrderByDataHoraAsc(eq(1L), any(), any()))
-                .thenReturn(List.of(anteriores));
-    }
-
     private void salvarDevolvendoComId() {
         when(repository.save(any(RegistroPonto.class))).thenAnswer(inv -> {
             RegistroPonto r = inv.getArgument(0);
@@ -114,7 +109,6 @@ class RegistroPontoServiceTest {
     @Test
     void registrarEntradaValidaSalvaComStatusNormalEOrigemWeb() {
         prepararHistorico(true);
-        prepararBatidasDoDia();
         salvarDevolvendoComId();
 
         RegistroPontoResponse resposta = service.registrar(request(TipoBatida.ENTRADA, OITO_HORAS));
@@ -130,7 +124,6 @@ class RegistroPontoServiceTest {
     @Test
     void registrarSemDataHoraUsaOHorarioAtual() {
         prepararHistorico(true);
-        prepararBatidasDoDia();
         salvarDevolvendoComId();
         LocalDateTime antes = LocalDateTime.now();
 
@@ -146,7 +139,6 @@ class RegistroPontoServiceTest {
         RegistroPonto saidaIntervalo = batida(TipoBatida.SAIDA_INTERVALO, OITO_HORAS.plusHours(4));
         RegistroPonto retorno = batida(TipoBatida.RETORNO_INTERVALO, OITO_HORAS.plusHours(5));
         prepararHistorico(true, entrada, saidaIntervalo, retorno);
-        prepararBatidasDoDia(entrada, saidaIntervalo, retorno);
         salvarDevolvendoComId();
 
         RegistroPontoResponse resposta = service.registrar(request(TipoBatida.SAIDA, OITO_HORAS.plusHours(9)));
@@ -177,7 +169,6 @@ class RegistroPontoServiceTest {
     @Test
     void rn04SaidaSemEntradaEhBloqueada() {
         prepararHistorico(true);
-        prepararBatidasDoDia();
 
         RegraNegocioException erro = assertThrows(RegraNegocioException.class,
                 () -> service.registrar(request(TipoBatida.SAIDA, OITO_HORAS)));
@@ -190,7 +181,6 @@ class RegistroPontoServiceTest {
     void rn04DuasEntradasSeguidasSaoBloqueadas() {
         RegistroPonto entrada = batida(TipoBatida.ENTRADA, OITO_HORAS);
         prepararHistorico(true, entrada);
-        prepararBatidasDoDia(entrada);
 
         assertThrows(RegraNegocioException.class,
                 () -> service.registrar(request(TipoBatida.ENTRADA, OITO_HORAS.plusHours(1))));
@@ -198,28 +188,101 @@ class RegistroPontoServiceTest {
     }
 
     @Test
-    void rn04NenhumaBatidaDepoisDaSaidaDoDia() {
-        RegistroPonto entrada = batida(TipoBatida.ENTRADA, OITO_HORAS);
-        RegistroPonto saidaIntervalo = batida(TipoBatida.SAIDA_INTERVALO, OITO_HORAS.plusHours(4));
-        RegistroPonto retorno = batida(TipoBatida.RETORNO_INTERVALO, OITO_HORAS.plusHours(5));
+    void rn04DepoisDaSaidaSoAceitaUmaNovaEntrada() {
         RegistroPonto saida = batida(TipoBatida.SAIDA, OITO_HORAS.plusHours(9));
-        prepararHistorico(true, entrada, saidaIntervalo, retorno, saida);
-        prepararBatidasDoDia(entrada, saidaIntervalo, retorno, saida);
+        prepararHistorico(true, saida);
 
         RegraNegocioException erro = assertThrows(RegraNegocioException.class,
-                () -> service.registrar(request(TipoBatida.ENTRADA, OITO_HORAS.plusHours(10))));
+                () -> service.registrar(request(TipoBatida.SAIDA_INTERVALO, OITO_HORAS.plusHours(10))));
 
-        assertTrue(erro.getMessage().contains("encerrada"));
+        assertEquals("Sequência de batidas inválida: depois de Saída às 17:00, "
+                + "a próxima batida deve ser Entrada.", erro.getMessage());
         verify(repository, never()).save(any());
+    }
+
+    @Test
+    void rn04MensagemUsaNomesDasBatidas() {
+        RegistroPonto entrada = batida(TipoBatida.ENTRADA, OITO_HORAS);
+        prepararHistorico(true, entrada);
+
+        RegraNegocioException erro = assertThrows(RegraNegocioException.class,
+                () -> service.registrar(request(TipoBatida.RETORNO_INTERVALO, OITO_HORAS.plusHours(4))));
+
+        assertEquals("Sequência de batidas inválida: depois de Entrada às 08:00, "
+                + "a próxima batida deve ser Saída para o intervalo ou Saída.", erro.getMessage());
+    }
+
+    @Test
+    void rn04SaidaSemIntervaloEhAceita() {
+        RegistroPonto entrada = batida(TipoBatida.ENTRADA, OITO_HORAS);
+        prepararHistorico(true, entrada);
+        salvarDevolvendoComId();
+
+        RegistroPontoResponse resposta = service.registrar(request(TipoBatida.SAIDA, OITO_HORAS.plusHours(4)));
+
+        assertEquals(TipoBatida.SAIDA, resposta.tipo());
+    }
+
+    @Test
+    void rn04TurnoQuePassaDaMeiaNoiteEhAceito() {
+        RegistroPonto entradaOntem = batida(TipoBatida.ENTRADA, OITO_HORAS.minusHours(10));
+        prepararHistorico(true, entradaOntem);
+        salvarDevolvendoComId();
+
+        RegistroPontoResponse resposta =
+                service.registrar(request(TipoBatida.SAIDA_INTERVALO, OITO_HORAS.minusHours(6)));
+
+        assertEquals(TipoBatida.SAIDA_INTERVALO, resposta.tipo());
+    }
+
+    @Test
+    void rn04JornadaAbandonadaHaMaisDe11HorasPermiteNovaEntrada() {
+        RegistroPonto saidaIntervaloOntem = batida(TipoBatida.SAIDA_INTERVALO, OITO_HORAS.minusHours(20));
+        prepararHistorico(true, saidaIntervaloOntem);
+        salvarDevolvendoComId();
+
+        RegistroPontoResponse resposta = service.registrar(request(TipoBatida.ENTRADA, OITO_HORAS));
+
+        assertEquals(TipoBatida.ENTRADA, resposta.tipo());
+    }
+
+    @Test
+    void rn04AjusteRetroativoNaoPodeQuebrarABatidaSeguinte() {
+        prepararHistorico(true);
+        when(repository.findFirstByColaboradorIdAndDataHoraGreaterThanOrderByDataHoraAsc(eq(1L), any()))
+                .thenReturn(Optional.of(batida(TipoBatida.ENTRADA, OITO_HORAS)));
+        RegistroPontoRequest ajuste = new RegistroPontoRequest(1L, TipoBatida.ENTRADA,
+                OITO_HORAS.minusHours(1), OrigemBatida.AJUSTE_MANUAL, "Chegou mais cedo");
+
+        RegraNegocioException erro = assertThrows(RegraNegocioException.class, () -> service.registrar(ajuste));
+
+        assertEquals("Sequência de batidas inválida: já existe Entrada às 08:00, "
+                + "que não pode vir depois de Entrada.", erro.getMessage());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void rn04AjusteRetroativoQueEncaixaNaSequenciaEhAceito() {
+        prepararHistorico(true);
+        when(repository.findFirstByColaboradorIdAndDataHoraGreaterThanOrderByDataHoraAsc(eq(1L), any()))
+                .thenReturn(Optional.of(batida(TipoBatida.SAIDA_INTERVALO, OITO_HORAS.plusHours(4))));
+        salvarDevolvendoComId();
+        RegistroPontoRequest ajuste = new RegistroPontoRequest(1L, TipoBatida.ENTRADA,
+                OITO_HORAS, OrigemBatida.AJUSTE_MANUAL, "Esqueceu de bater a entrada");
+
+        RegistroPontoResponse resposta = service.registrar(ajuste);
+
+        assertEquals(TipoBatida.ENTRADA, resposta.tipo());
     }
 
     @Test
     void rn04OrdemDasBatidasPermitidas() {
         assertEquals(Set.of(TipoBatida.ENTRADA), RegistroPontoService.proximasPermitidas(null));
-        assertEquals(Set.of(TipoBatida.SAIDA_INTERVALO), RegistroPontoService.proximasPermitidas(TipoBatida.ENTRADA));
+        assertEquals(Set.of(TipoBatida.SAIDA_INTERVALO, TipoBatida.SAIDA),
+                RegistroPontoService.proximasPermitidas(TipoBatida.ENTRADA));
         assertEquals(Set.of(TipoBatida.RETORNO_INTERVALO), RegistroPontoService.proximasPermitidas(TipoBatida.SAIDA_INTERVALO));
         assertEquals(Set.of(TipoBatida.SAIDA), RegistroPontoService.proximasPermitidas(TipoBatida.RETORNO_INTERVALO));
-        assertTrue(RegistroPontoService.proximasPermitidas(TipoBatida.SAIDA).isEmpty());
+        assertEquals(Set.of(TipoBatida.ENTRADA), RegistroPontoService.proximasPermitidas(TipoBatida.SAIDA));
     }
 
     @Test
@@ -230,7 +293,22 @@ class RegistroPontoServiceTest {
         RegraNegocioException erro = assertThrows(RegraNegocioException.class,
                 () -> service.registrar(request(TipoBatida.SAIDA_INTERVALO, OITO_HORAS.plusMinutes(1))));
 
-        assertTrue(erro.getMessage().contains("duplicada"));
+        assertEquals("Batida duplicada: já existe uma batida às 08:00. "
+                + "O intervalo mínimo entre batidas é de 2 minutos.", erro.getMessage());
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void rn05AjusteRetroativoColadoNaBatidaSeguinteEhDuplicado() {
+        prepararHistorico(true);
+        when(repository.findFirstByColaboradorIdAndDataHoraGreaterThanOrderByDataHoraAsc(eq(1L), any()))
+                .thenReturn(Optional.of(batida(TipoBatida.ENTRADA, OITO_HORAS)));
+        RegistroPontoRequest ajuste = new RegistroPontoRequest(1L, TipoBatida.ENTRADA,
+                OITO_HORAS.minusMinutes(1), OrigemBatida.AJUSTE_MANUAL, "Teste");
+
+        RegraNegocioException erro = assertThrows(RegraNegocioException.class, () -> service.registrar(ajuste));
+
+        assertTrue(erro.getMessage().startsWith("Batida duplicada"));
         verify(repository, never()).save(any());
     }
 
@@ -238,7 +316,6 @@ class RegistroPontoServiceTest {
     void rn05BatidaComExatamenteDoisMinutosEhAceita() {
         RegistroPonto entrada = batida(TipoBatida.ENTRADA, OITO_HORAS);
         prepararHistorico(true, entrada);
-        prepararBatidasDoDia(entrada);
         salvarDevolvendoComId();
 
         RegistroPontoResponse resposta =
@@ -261,7 +338,6 @@ class RegistroPontoServiceTest {
     @Test
     void rn10AjusteManualComJustificativaEhAceito() {
         prepararHistorico(true);
-        prepararBatidasDoDia();
         salvarDevolvendoComId();
         RegistroPontoRequest req = new RegistroPontoRequest(
                 1L, TipoBatida.ENTRADA, OITO_HORAS, OrigemBatida.AJUSTE_MANUAL, "  Esqueci de bater o ponto  ");
