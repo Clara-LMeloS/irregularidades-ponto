@@ -2,6 +2,10 @@ package br.com.equipe10.ponto.controller;
 
 import br.com.equipe10.ponto.ai.AssistenteService;
 import br.com.equipe10.ponto.dto.ChatResponse;
+import br.com.equipe10.ponto.dto.RegistroPontoRequest;
+import br.com.equipe10.ponto.model.enums.OrigemBatida;
+import br.com.equipe10.ponto.model.enums.TipoBatida;
+import br.com.equipe10.ponto.repository.ColaboradorRepository;
 import br.com.equipe10.ponto.security.Acesso;
 import br.com.equipe10.ponto.security.SecurityConfig;
 import br.com.equipe10.ponto.service.ColaboradorService;
@@ -18,6 +22,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import java.time.LocalDateTime;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -26,7 +32,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** Permissões e códigos de erro da API. Sobe só a camada web: sem banco e sem Groq. */
 @WebMvcTest(
-        controllers = {ChatController.class, ColaboradorController.class, RegistroPontoController.class},
+        controllers = {ChatController.class, ColaboradorController.class, RegistroPontoController.class,
+                MeuPerfilController.class},
         properties = "JWT_SECRET=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
 @Import(SecurityConfig.class)
 class EndpointsTest {
@@ -44,6 +51,8 @@ class EndpointsTest {
     private RegistroPontoService registros;
     @MockitoBean
     private Acesso acesso;
+    @MockitoBean
+    private ColaboradorRepository colaboradorRepository;
 
     private static RequestPostProcessor como(String perfil) {
         return jwt().authorities(new SimpleGrantedAuthority("ROLE_" + perfil));
@@ -100,6 +109,52 @@ class EndpointsTest {
                 .andExpect(status().isBadRequest());
         mvc.perform(get("/api/registros?colaboradorId=1&data=abc").with(como("EMPRESA")))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void frontLocalPodeChamarOChat() throws Exception {
+        mvc.perform(options("/api/chat").header("Origin", "http://localhost:5500")
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers", "authorization,content-type"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5500"));
+    }
+
+    @Test
+    void siteDeForaNaoPodeChamarAApi() throws Exception {
+        mvc.perform(options("/api/chat").header("Origin", "https://site-qualquer.com")
+                        .header("Access-Control-Request-Method", "POST"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void empresaLancaBatidaComoAjusteManual() throws Exception {
+        when(acesso.ehEmpresa()).thenReturn(true);
+
+        mvc.perform(post("/api/registros").with(como("EMPRESA")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"colaboradorId\":7,\"tipo\":\"ENTRADA\","
+                                + "\"dataHora\":\"2026-01-15T08:00:00\",\"justificativa\":\"Esqueceu de bater\"}"))
+                .andExpect(status().isCreated());
+
+        verify(registros).registrar(new RegistroPontoRequest(7L, TipoBatida.ENTRADA,
+                LocalDateTime.of(2026, 1, 15, 8, 0), OrigemBatida.AJUSTE_MANUAL, "Esqueceu de bater"));
+    }
+
+    @Test
+    void empresaSemJustificativaNaoLancaBatida() throws Exception {
+        when(acesso.ehEmpresa()).thenReturn(true);
+
+        mvc.perform(post("/api/registros").with(como("EMPRESA")).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"colaboradorId\":7,\"tipo\":\"ENTRADA\",\"dataHora\":\"2026-01-15T08:00:00\"}"))
+                .andExpect(status().isUnprocessableEntity());
+        verifyNoInteractions(registros);
+    }
+
+    @Test
+    void funcionariaNaoVeAsBatidasDeTodos() throws Exception {
+        mvc.perform(get("/api/registros/periodo?de=2026-01-01&ate=2026-01-31").with(como("FUNCIONARIO")))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(registros);
     }
 
     @Test

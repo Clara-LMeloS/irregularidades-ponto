@@ -1,5 +1,6 @@
-/* Front-end sem integração: tudo funciona com dados de exemplo (veja o bloco "Dados de exemplo"mais abaixo).
-   Usuários de teste: demo@ponto.com / ponto1234 e funcionario@ponto.com / ponto1234 */
+/* Todas as telas usam a API Spring (veja o bloco "Back-end").
+   Com o backend desligado, o login cai no modo de demonstração, com dados de exemplo:
+   demo@ponto.com / ponto1234 e funcionario@ponto.com / ponto1234 */
 
 
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -12,21 +13,70 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({
 }[c]));
 const tipoNome = {
     ENTRADA: 'Entrada',
-    SAIDA_ALMOCO: 'Saída para o intervalo',
-    RETORNO_ALMOCO: 'Retorno do intervalo',
+    SAIDA_INTERVALO: 'Saída para o intervalo',
+    RETORNO_INTERVALO: 'Retorno do intervalo',
     SAIDA: 'Saída'
 };
 const fmt = d => d ? new Date(d).toLocaleString('pt-BR', {dateStyle: 'short', timeStyle: 'short'}) : '';
 const reduzido = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-let colabs = [], batidas = [], irregs = [];
+let colabs = [], batidas = [], irregs = [], jornadas = [];
 let sessao = null;
 try {
     sessao = JSON.parse(sessionStorage.getItem('sessao'));
 } catch {
 }
 
+const modoDemo = () => sessao?.token === 'demo';
+
 async function api(path, opts = {}) {
-    return demoApi(path, opts);
+    if (modoDemo()) return demoApi(path, opts);
+    return apiReal(path, opts.body ? JSON.parse(opts.body) : undefined);
+}
+
+/* ====== Back-end (Spring) ====== */
+const API_URL = 'http://localhost:8080/api';
+
+function mensagemPorStatus(s) {
+    if (s === 401) return 'Sua sessão expirou. Saia e entre de novo.';
+    if (s === 403) return 'Você não tem permissão para isso.';
+    if (s === 503) return 'A assistente está indisponível no momento. Tente novamente em instantes.';
+    return `Algo deu errado (erro ${s}).`;
+}
+
+/** Sem corpo faz GET; com corpo faz POST. */
+async function apiReal(caminho, corpo) {
+    const headers = {'Content-Type': 'application/json'};
+    if (sessao?.token && sessao.token !== 'demo') headers.Authorization = 'Bearer ' + sessao.token;
+    let r;
+    try {
+        r = await fetch(API_URL + caminho, corpo === undefined ? {headers} : {method: 'POST', headers, body: JSON.stringify(corpo)});
+    } catch {
+        const e = new Error('Não consegui falar com o servidor. Confira se o backend está rodando na porta 8080.');
+        e.semServidor = true;
+        throw e;
+    }
+    const dados = await r.json().catch(() => null);
+    if (!r.ok) {
+        const e = new Error(dados?.mensagem || mensagemPorStatus(r.status));
+        e.status = r.status;
+        throw e;
+    }
+    return dados;
+}
+
+async function login(corpo) {
+    const usuario = String(corpo.email).trim();
+    try {
+        const t = await apiReal('/auth/login', {username: usuario, senha: corpo.senha});
+        const perfil = t.perfil === 'FUNCIONARIO' ? 'funcionario' : 'empresa';
+        if (perfil !== corpo.perfil) throw new Error(`Esse usuário não tem acesso de ${corpo.perfil === 'empresa' ? 'empresa' : 'funcionário'}. Troque o tipo de acesso acima.`);
+        return {token: t.token, nome: usuario, perfil, colaboradorId: t.colaboradorId};
+    } catch (e) {
+        if (e.status === 401) throw new Error('Usuário ou senha incorretos.');
+        if (!e.semServidor) throw e;
+        aviso('Servidor desligado: entrando no modo de demonstração. A Javínia vai dar só respostas prontas.', true);
+        return api('/auth/login', {method: 'POST', body: JSON.stringify(corpo)});
+    }
 }
 
 function aviso(t, erro) {
@@ -38,7 +88,7 @@ function aviso(t, erro) {
 }
 
 function ir(n) {
-    ['carga', 'login', 'registro'].forEach(x => $('#' + x).classList.toggle('on', x === n));
+    ['carga', 'login'].forEach(x => $('#' + x).classList.toggle('on', x === n));
     $('#app').classList.toggle('on', n === 'app');
 }
 
@@ -62,12 +112,35 @@ const USUARIOS = [
 ];
 let demo = null;
 
-function hojeStr() {
-    return new Date().toLocaleDateString('sv-SE');
+function hojeStr(d = new Date()) {
+    return d.toLocaleDateString('sv-SE');
 }
 
-function demoApi(path, opts) {
+function agoraIso() {
+    const d = new Date();
+    return `${hojeStr(d)}T${d.toLocaleTimeString('sv-SE')}`;
+}
+
+/* Gravidade fixa por tipo de ocorrência do backend */
+const OCORRENCIA = {
+    ATRASO: ['Atraso', 'MEDIA'],
+    INTERVALO_INSUFICIENTE: ['Intervalo curto', 'ALTA'],
+    INTERJORNADA_VIOLADA: ['Descanso curto entre jornadas', 'ALTA'],
+    HORA_EXTRA_EXCEDIDA: ['Hora extra acima do limite', 'MEDIA'],
+    PADRAO_SUSPEITO_ML: ['Padrão suspeito (ML)', 'BAIXA']
+};
+
+function paraIrregularidade(o) {
+    const [nome, gravidade] = OCORRENCIA[o.tipo] || [o.tipo, 'MEDIA'];
+    return {
+        id: o.id, batidaId: o.registroId, colaboradorId: o.colaboradorId, colaboradorNome: o.colaboradorNome,
+        tipo: nome, gravidade, descricao: o.descricao, dataHora: o.dataHoraBatida
+    };
+}
+
+function demoApi(caminho, opts) {
     const corpo = opts.body ? JSON.parse(opts.body) : null;
+    const path = caminho.split('?')[0];
     if (path === '/auth/login') {
         const u = USUARIOS.find(x => x.email === String(corpo.email).trim().toLowerCase() && x.senha === String(corpo.senha).trim());
         if (!u) throw new Error('E-mail ou senha incorretos.');
@@ -81,22 +154,15 @@ function demoApi(path, opts) {
             colaboradorId: u.colaboradorId
         };
     }
-    if (path === '/auth/registro') {
-        const email = String(corpo.email).trim().toLowerCase(), mat = String(corpo.matricula).trim();
-        if (USUARIOS.some(x => x.email === email)) throw new Error('E-mail já cadastrado.');
-        if (USUARIOS.some(x => x.matricula === mat)) throw new Error('Matrícula já cadastrada.');
-        USUARIOS.push({nome: String(corpo.nome).trim(), email, senha: corpo.senha, matricula: mat, perfil: 'empresa'});
-        return {};
-    }
     if (!demo) {
         const d = hojeStr();
         const c = [[1, 'Ana Ribeiro', '1001', 'Analista de RH'], [2, 'Bruno Lima', '1002', 'Desenvolvedor'], [3, 'Carla Mendes', '1003', 'Designer'], [4, 'Diego Alves', '1004', 'Suporte'], [5, 'Lívia Prado', '1005', 'Analista de RH']]
-            .map(([id, nome, matricula, cargo]) => ({id, nome, matricula, cargo, jornadaDiariaHoras: 7}));
+            .map(([id, nome, matricula, cargo]) => ({id, nome, matricula, cargo, jornadaId: 1}));
         const b = [
-            [1, 1, 'ENTRADA', '09:00'], [2, 1, 'SAIDA_ALMOCO', '12:00'], [3, 1, 'RETORNO_ALMOCO', '13:00'], [4, 1, 'SAIDA', '17:00'],
-            [5, 2, 'ENTRADA', '09:18'], [6, 2, 'SAIDA_ALMOCO', '11:40'], [7, 2, 'RETORNO_ALMOCO', '13:00'], [8, 2, 'SAIDA', '17:12'],
-            [9, 3, 'ENTRADA', '08:45'], [10, 3, 'SAIDA_ALMOCO', '12:02'], [11, 3, 'RETORNO_ALMOCO', '13:10'], [12, 3, 'SAIDA', '17:00'],
-            [13, 4, 'ENTRADA', '09:00'], [14, 4, 'SAIDA_ALMOCO', '12:00'], [15, 4, 'RETORNO_ALMOCO', '12:45'], [16, 4, 'SAIDA', '17:00']
+            [1, 1, 'ENTRADA', '09:00'], [2, 1, 'SAIDA_INTERVALO', '12:00'], [3, 1, 'RETORNO_INTERVALO', '13:00'], [4, 1, 'SAIDA', '17:00'],
+            [5, 2, 'ENTRADA', '09:18'], [6, 2, 'SAIDA_INTERVALO', '11:40'], [7, 2, 'RETORNO_INTERVALO', '13:00'], [8, 2, 'SAIDA', '17:12'],
+            [9, 3, 'ENTRADA', '08:45'], [10, 3, 'SAIDA_INTERVALO', '12:02'], [11, 3, 'RETORNO_INTERVALO', '13:10'], [12, 3, 'SAIDA', '17:00'],
+            [13, 4, 'ENTRADA', '09:00'], [14, 4, 'SAIDA_INTERVALO', '12:00'], [15, 4, 'RETORNO_INTERVALO', '12:45'], [16, 4, 'SAIDA', '17:00']
         ].map(([id, colaboradorId, tipo, h]) => ({id, colaboradorId, tipo, dataHora: `${d}T${h}:00`}));
         const i = [
             [1, 5, 'Atraso', 'MEDIA', 'Entrada às 09:18; o horário começa às 09:00.'],
@@ -123,11 +189,16 @@ function demoApi(path, opts) {
         if (corpo) demo.c.push({id: demo.c.length + 1, ...corpo});
         return demo.c;
     }
-    if (path === '/batidas') {
-        if (corpo) demo.b.push({id: demo.b.length + 1, ...corpo});
+    if (path === '/registros' || path === '/registros/periodo') {
+        if (corpo) demo.b.push({id: demo.b.length + 1, ...corpo, dataHora: corpo.dataHora || agoraIso()});
         return demo.b;
     }
-    if (path === '/irregularidades') return demo.i;
+    if (path === '/ocorrencias') return demo.i;
+    if (path === '/jornadas') return [{id: 1, descricao: 'Comercial', horaEntrada: '09:00:00', horaSaida: '17:00:00', intervaloMinimoMin: 60}];
+    if (path === '/eu') {
+        const c = demo.c.find(x => x.id == sessao.colaboradorId);
+        return {...c, jornada: demoApi('/jornadas', {})[0]};
+    }
     throw new Error('Rota não encontrada: ' + path);
 }
 
@@ -138,7 +209,8 @@ async function enviarAuth(form, caminho, corpo, depois) {
     erro.className = 'erro';
     btn.disabled = true;
     try {
-        depois(await api(caminho, {method: 'POST', body: JSON.stringify(corpo)}), erro);
+        const r = caminho === '/auth/login' ? await login(corpo) : await api(caminho, {method: 'POST', body: JSON.stringify(corpo)});
+        depois(r, erro);
     } catch (e) {
         erro.textContent = e.message;
     } finally {
@@ -168,16 +240,6 @@ $('#formLogin').onsubmit = e => {
         setTimeout(entrar, reduzido ? 300 : 1400);
     });
 };
-$('#formReg').onsubmit = e => {
-    e.preventDefault();
-    const f = Object.fromEntries(new FormData(e.target));
-    enviarAuth(e.target, '/auth/registro', f, () => {
-        aviso('Conta criada. Agora é só entrar.');
-        $('#formLogin [name=email]').value = f.email;
-        e.target.reset();
-        ir('login');
-    });
-};
 $$('[data-ir]').forEach(b => b.onclick = () => ir(b.dataset.ir));
 
 function sair() {
@@ -188,25 +250,30 @@ function sair() {
         sessionStorage.removeItem('sessao');
     } catch {
     }
-    colabs = batidas = irregs = [];
+    colabs = batidas = irregs = jornadas = [];
     ir('login');
 }
 
 $('#sair').onclick = sair;
 
-function entrar() {
+function cabecalho() {
     const nome = sessao.nome || 'você', func = sessao.perfil === 'funcionario';
-    document.body.classList.toggle('perfil-funcionario', func);
     $('#quemNome').textContent = nome + (func ? ' (funcionário)' : ' (empresa)');
     $('#av').textContent = nome[0].toUpperCase();
     $('#heroNome').textContent = nome.split(' ')[0];
+    $('#pNome').textContent = nome.split(' ')[0];
     $('#heroSub').textContent = func
-        ? `Você está logado como ${nome} · matrícula ${sessao.matricula}. Use a Javínia para consultar seu ponto.`
+        ? `Você está logado como ${nome}${sessao.matricula ? ' · matrícula ' + sessao.matricula : ''}. Use a Javínia para consultar seu ponto.`
         : `Você está logado como ${nome}${sessao.matricula ? ' · matrícula ' + sessao.matricula : ''}.`;
+}
+
+function entrar() {
+    const func = sessao.perfil === 'funcionario';
+    document.body.classList.toggle('perfil-funcionario', func);
+    cabecalho();
     clearInterval(relogio);
     fecharChat(false);
     if (func) {
-        $('#pNome').textContent = nome.split(' ')[0];
         mostrar('ponto');
         tic();
         relogio = setInterval(tic, 1000);
@@ -221,14 +288,14 @@ function entrar() {
 }
 
 /* Tela do funcionário */
-const ORDEM = ['ENTRADA', 'SAIDA_ALMOCO', 'RETORNO_ALMOCO', 'SAIDA'];
+const ORDEM = ['ENTRADA', 'SAIDA_INTERVALO', 'RETORNO_INTERVALO', 'SAIDA'];
 const rotuloBater = {
     ENTRADA: 'Registrar entrada',
-    SAIDA_ALMOCO: 'Registrar saída para o intervalo',
-    RETORNO_ALMOCO: 'Registrar retorno do intervalo',
+    SAIDA_INTERVALO: 'Registrar saída para o intervalo',
+    RETORNO_INTERVALO: 'Registrar retorno do intervalo',
     SAIDA: 'Registrar saída'
 };
-const JORNADA = {entrada: '09:00', intervaloInicio: '12:00', intervaloFim: '13:00', saida: '17:00'};
+let JORNADA = {entrada: '09:00', saida: '17:00', intervaloMin: 60}; // trocada pela jornada real em carregar()
 let relogio = null;
 
 function tic() {
@@ -259,16 +326,6 @@ function emJanela(min, inicio, fim) {
     return min >= horaMinutos(inicio) && min <= horaMinutos(fim);
 }
 
-function validarHorarioTipo(tipo, data = new Date()) {
-    const m = agoraMinutos(data);
-    if (tipo === 'ENTRADA' || tipo === 'SAIDA_ALMOCO') {
-        if (!emJanela(m, JORNADA.entrada, JORNADA.intervaloInicio)) throw new Error('Esse tipo de ponto só pode ser registrado entre 09:00 e 12:00.');
-    }
-    if (tipo === 'RETORNO_ALMOCO' || tipo === 'SAIDA') {
-        if (!emJanela(m, JORNADA.intervaloFim, JORNADA.saida)) throw new Error('Esse tipo de ponto só pode ser registrado entre 13:00 e 17:00.');
-    }
-}
-
 function validarSequencia(tipo) {
     const prox = proximoEsperado();
     if (!prox) throw new Error('Sua jornada de hoje já foi concluída.');
@@ -283,20 +340,17 @@ function atualizarSelectPonto() {
 function atualizarStatusJornada() {
     if (!sessao || sessao.perfil !== 'funcionario') return;
     const agora = new Date(), m = agoraMinutos(agora), status = $('#statusJornada');
-    const faltamIntervalo = horaMinutos(JORNADA.intervaloInicio) - m;
     const faltamSaida = horaMinutos(JORNADA.saida) - m;
-    if (m < horaMinutos(JORNADA.entrada)) status.textContent = 'A jornada ainda não começou. Você pode registrar a entrada a partir das 09:00.';
-    else if (m <= horaMinutos(JORNADA.intervaloInicio)) status.textContent = faltamIntervalo > 0 ? `Faltam ${formataMinutos(faltamIntervalo)} para o intervalo.` : 'Já chegou o horário do intervalo.';
-    else if (m < horaMinutos(JORNADA.intervaloFim)) status.textContent = `Você está no período de intervalo. O retorno é a partir das ${JORNADA.intervaloFim}.`;
+    if (m < horaMinutos(JORNADA.entrada)) status.textContent = `A jornada começa às ${JORNADA.entrada}.`;
     else if (m <= horaMinutos(JORNADA.saida)) status.textContent = faltamSaida > 0 ? `Faltam ${formataMinutos(faltamSaida)} para o fim do expediente.` : 'Já chegou o horário de saída.';
-    else status.textContent = 'O expediente de hoje já terminou. Novas batidas agora devem gerar erro.';
+    else status.textContent = 'O expediente de hoje já terminou.';
 }
 
 function renderPonto() {
     const m = minhasHoje(), prox = proximoEsperado();
     $('#bater').disabled = !prox;
     $('#bater').textContent = prox ? rotuloBater[prox] : 'Jornada concluída por hoje';
-    $('#pDica').textContent = `Horários permitidos: 09:00 às 12:00 e 13:00 às 17:00. Escolha o tipo de ponto antes de registrar.`;
+    $('#pDica').textContent = `Seu horário: ${JORNADA.entrada} às ${JORNADA.saida}, com intervalo de pelo menos ${JORNADA.intervaloMin} minutos.`;
     $('#tabMinhas').innerHTML = tabela(['Tipo', 'Horário'], m.map(b => `<tr><td>${esc(tipoNome[b.tipo] || b.tipo)}</td><td>${new Date(b.dataHora).toLocaleTimeString('pt-BR', {
         hour: '2-digit',
         minute: '2-digit'
@@ -309,15 +363,8 @@ async function registrarPontoFuncionario() {
     btn.disabled = true;
     try {
         validarSequencia(tipo);
-        validarHorarioTipo(tipo, d);
-        await api('/batidas', {
-            method: 'POST',
-            body: JSON.stringify({
-                colaboradorId: sessao.colaboradorId,
-                tipo,
-                dataHora: `${d.toLocaleDateString('sv-SE')}T${d.toLocaleTimeString('sv-SE')}`
-            })
-        });
+        // o horário é o do servidor; a funcionária não escolhe data nem hora
+        await api('/registros', {method: 'POST', body: JSON.stringify({colaboradorId: sessao.colaboradorId, tipo})});
         aviso(`${tipoNome[tipo]} registrada às ${d.toLocaleTimeString('pt-BR', {
             hour: '2-digit',
             minute: '2-digit'
@@ -333,13 +380,10 @@ $('#bater').onclick = registrarPontoFuncionario;
 
 /* Dados e telas */
 const nomeDe = id => colabs.find(c => c.id == id)?.nome ?? '—';
-const HORARIOS = {
-    'Analista de RH': {e: '09:00', s: '17:00', a: '12:00 às 13:00', cor: 'var(--pink)'},
-    'Desenvolvedor': {e: '09:00', s: '17:00', a: '12:00 às 13:00', cor: 'var(--blue)'},
-    'Designer': {e: '09:00', s: '17:00', a: '12:00 às 13:00', cor: 'var(--purple)'},
-    'Suporte': {e: '09:00', s: '17:00', a: '12:00 às 13:00', cor: 'var(--cyan)'}
-};
-const horarioDe = c => c && HORARIOS[c.cargo];
+const CORES = ['var(--pink)', 'var(--blue)', 'var(--purple)', 'var(--cyan)'];
+const hm = t => String(t || '').slice(0, 5);
+const horarioJornada = (j, i = 0) => j && {e: hm(j.horaEntrada), s: hm(j.horaSaida), a: `mínimo de ${j.intervaloMinimoMin} min`, cor: CORES[i % CORES.length], nome: j.descricao};
+const horarioDe = c => c && horarioJornada(jornadas.find(j => j.id == c.jornadaId));
 const mins = h => +h.slice(0, 2) * 60 + +h.slice(3, 5);
 const tabela = (cab, ls, vazio) => ls.length ? `<table><thead><tr>${cab.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${ls.join('')}</tbody></table>` : `<p class="vazio">${vazio}</p>`;
 
@@ -357,7 +401,7 @@ function conta(el, n) {
 }
 
 function atualizarFiltros() {
-    const cargos = [...new Set([...Object.keys(HORARIOS), ...colabs.map(c => c.cargo)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const cargos = [...new Set(colabs.map(c => c.cargo).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
     for (const id of ['#filtroColab', '#filtroBatidas']) {
         const el = $(id), anterior = el.value;
         el.innerHTML = '<option value="">Todas as profissões</option>' + cargos.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
@@ -377,7 +421,8 @@ function render() {
             return `<tr><td>${esc(i.colaboradorNome || nomeDe(i.colaboradorId))}</td><td>${esc(i.tipo)}</td><td><span class="tag g-${esc(g)}">${esc(g)}</span></td><td>${fmt(i.dataHora)}</td><td>${esc(i.descricao)}</td></tr>`;
         }),
         'Nenhuma irregularidade encontrada. Registre batidas para o modelo analisar.');
-    $('#horarios').innerHTML = Object.entries(HORARIOS).map(([cargo, h]) => `<div class="vidro hr"><i class="dot" style="background:${h.cor}"></i><span>${cargo}</span><b>${h.e} às ${h.s}</b><span>Intervalo: ${h.a}</span></div>`).join('');
+    $('#horarios').innerHTML = jornadas.map(horarioJornada).map(h => `<div class="vidro hr"><i class="dot" style="background:${h.cor}"></i><span>${esc(h.nome)}</span><b>${h.e} às ${h.s}</b><span>Intervalo: ${h.a}</span></div>`).join('');
+    $('#selJornada').innerHTML = jornadas.map(j => `<option value="${esc(j.id)}">${esc(j.descricao)} (${hm(j.horaEntrada)} às ${hm(j.horaSaida)})</option>`).join('');
     atualizarFiltros();
     const equipe = colabs.filter(c => !$('#filtroColab').value || c.cargo === $('#filtroColab').value);
     const equipeBatidas = colabs.filter(c => !$('#filtroBatidas').value || c.cargo === $('#filtroBatidas').value);
@@ -417,14 +462,37 @@ function cartao() {
             minute: '2-digit'
         })}<small>${esc(tipoNome[b.tipo] || b.tipo)}</small></span></div>`;
     }).join('')}</div>
-    <div class="horas">${[0, 6, 12, 18, 24].map(h => `<span>${h}h</span>`).join('')}</div>${hp ? `<p class="legenda">A faixa colorida mostra o horário previsto do cargo ${esc(col.cargo)}: ${hp.e} às ${hp.s}.</p>` : ''}`;
+    <div class="horas">${[0, 6, 12, 18, 24].map(h => `<span>${h}h</span>`).join('')}</div>${hp ? `<p class="legenda">A faixa colorida mostra o horário previsto da jornada ${esc(hp.nome)}: ${hp.e} às ${hp.s}.</p>` : ''}`;
 }
 
 async function carregar() {
-    const r = await Promise.allSettled([api('/colaboradores'), api('/batidas'), api('/irregularidades')]);
-    colabs = r[0].value || [];
-    batidas = r[1].value || [];
-    irregs = r[2].value || [];
+    let r;
+    if (sessao?.perfil === 'funcionario') {
+        const id = sessao.colaboradorId;
+        r = await Promise.allSettled([api('/eu'), api(`/registros?colaboradorId=${id}`), api(`/ocorrencias?colaboradorId=${id}`)]);
+        const eu = r[0].value;
+        if (eu) {
+            colabs = [{id: eu.colaboradorId ?? eu.id, nome: eu.nome, matricula: eu.matricula, cargo: eu.cargo, jornadaId: eu.jornada?.id}];
+            jornadas = eu.jornada ? [eu.jornada] : [];
+            if (eu.jornada) JORNADA = {entrada: hm(eu.jornada.horaEntrada), saida: hm(eu.jornada.horaSaida), intervaloMin: eu.jornada.intervaloMinimoMin};
+            sessao.nome = eu.nome;
+            sessao.matricula = eu.matricula;
+            cabecalho();
+        }
+        batidas = r[1].value || [];
+    } else {
+        const de = new Date();
+        de.setDate(de.getDate() - 30);
+        r = await Promise.allSettled([api('/colaboradores'), api(`/registros/periodo?de=${hojeStr(de)}&ate=${hojeStr()}`), api('/ocorrencias'), api('/jornadas')]);
+        colabs = r[0].value || [];
+        batidas = r[1].value || [];
+        jornadas = r[3].value || [];
+    }
+    irregs = (r[2].value || []).map(o => modoDemo() ? o : paraIrregularidade(o));
+    if (sessao && r.some(x => x.reason?.status === 401)) {
+        aviso('Sua sessão expirou. Entre de novo.', true);
+        return sair();
+    }
     if (sessao && r.some(x => x.status === 'rejected')) aviso('Não consegui carregar todos os dados. Confira se a API Spring está rodando.', true);
     render();
 }
@@ -447,16 +515,17 @@ async function salvar(form, caminho, corpo, ok) {
 $('#formColab').onsubmit = e => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
-    salvar(e.target, '/colaboradores', {...f, jornadaDiariaHoras: 7}, 'Colaborador cadastrado.');
+    salvar(e.target, '/colaboradores', {...f, cpf: f.cpf.replace(/\D/g, ''), jornadaId: Number(f.jornadaId)}, 'Colaborador cadastrado.');
 };
 $('#formBatida').onsubmit = e => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target));
-    salvar(e.target, '/batidas', {
+    salvar(e.target, '/registros', {
         colaboradorId: Number(f.colaboradorId),
         tipo: f.tipo,
-        dataHora: f.dataHora
-    }, 'Batida registrada.');
+        dataHora: f.dataHora,
+        justificativa: f.justificativa
+    }, 'Batida lançada como ajuste manual.');
 };
 $('#cartaoColab').onchange = $('#cartaoDia').onchange = cartao;
 
@@ -538,25 +607,36 @@ function respostaFuncionario(m) {
             ? 'Encontrei estas observações no seu ponto de hoje: ' + meusIrregs.map(i => i.descricao).join(' ')
             : 'Até agora, não encontrei irregularidades no seu ponto de hoje.';
     }
-    if (m.includes('interval')) {
-        if (minAtual < horaMinutos(JORNADA.entrada)) return `Seu expediente começa às ${JORNADA.entrada}. O intervalo será às ${JORNADA.intervaloInicio}.`;
-        if (minAtual <= horaMinutos(JORNADA.intervaloInicio)) return `Faltam ${formataMinutos(horaMinutos(JORNADA.intervaloInicio) - minAtual)} para o intervalo.`;
-        if (minAtual < horaMinutos(JORNADA.intervaloFim)) return `Você está no horário de intervalo. O retorno é às ${JORNADA.intervaloFim}.`;
-        return 'O horário de intervalo já passou por hoje.';
-    }
+    if (m.includes('interval')) return `Seu intervalo precisa ter pelo menos ${JORNADA.intervaloMin} minutos.`;
     if (m.includes('sair') || m.includes('encerrar') || m.includes('expediente')) {
         if (minAtual <= horaMinutos(JORNADA.saida)) return `Faltam ${formataMinutos(horaMinutos(JORNADA.saida) - minAtual)} para o fim do expediente.`;
         return 'O expediente de hoje já terminou.';
     }
-    if (m.includes('horário') || m.includes('permitido')) return 'Você pode registrar pontos apenas entre 09:00 e 12:00, e entre 13:00 e 17:00. Fora desses horários, o sistema mostra erro.';
+    if (m.includes('horário') || m.includes('permitido')) return `Seu horário é das ${JORNADA.entrada} às ${JORNADA.saida}.`;
     if (m.includes('entrada') || m.includes('saída')) return `A ordem esperada do seu ponto é: ${ORDEM.map(t => tipoNome[t]).join(' → ')}.`;
     return 'Posso consultar suas batidas, dizer quanto falta para o intervalo ou saída e verificar se há algo errado no seu ponto.';
 }
 
+let conversaId = null; // o backend devolve na primeira resposta; reenviar mantém a memória da conversa
+
 async function perguntar(t) {
     bolha(t, 'eu');
     const w = bolha('Pensando…', 'espera');
-    const resposta = sessao?.perfil === 'funcionario' ? respostaFuncionario(t.toLowerCase()) : respostaEmpresa(t.toLowerCase());
+    const botao = $('#formChat .btn');
+    botao.disabled = true;
+    let resposta;
+    if (sessao?.token === 'demo') {
+        resposta = sessao.perfil === 'funcionario' ? respostaFuncionario(t.toLowerCase()) : respostaEmpresa(t.toLowerCase());
+    } else {
+        try {
+            const r = await apiReal('/chat', {conversationId: conversaId, mensagem: t});
+            conversaId = r.conversationId;
+            resposta = r.resposta.replace(/\*\*/g, ''); // tira o negrito em Markdown
+        } catch (e) {
+            resposta = e.message;
+        }
+    }
+    botao.disabled = false;
     w.className = 'msg';
     w.textContent = resposta;
     bolha('Quer fazer outra pergunta ou sair?');
@@ -573,7 +653,10 @@ function abrirChat() {
 function fecharChat(silencioso) {
     $('#chat').classList.remove('on');
     $('#bola').setAttribute('aria-expanded', 'false');
-    if (!silencioso) $('#msgs').innerHTML = '';
+    if (!silencioso) {
+        $('#msgs').innerHTML = '';
+        conversaId = null;
+    }
 }
 
 $('#bola').onclick = () => $('#chat').classList.contains('on') ? fecharChat(false) : abrirChat();

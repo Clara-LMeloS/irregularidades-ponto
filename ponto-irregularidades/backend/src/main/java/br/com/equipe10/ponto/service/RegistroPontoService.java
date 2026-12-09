@@ -92,6 +92,19 @@ public class RegistroPontoService {
                 .stream().map(RegistroPontoResponse::from).toList();
     }
 
+    /** Batidas de todos os colaboradores entre dois dias (inclusive). */
+    @Transactional(readOnly = true)
+    public List<RegistroPontoResponse> listarPeriodo(LocalDate de, LocalDate ate) {
+        if (ate.isBefore(de)) {
+            throw new RegraNegocioException("A data final não pode ser antes da inicial.");
+        }
+        if (de.plusDays(62).isBefore(ate)) {
+            throw new RegraNegocioException("O período pode ter no máximo 62 dias.");
+        }
+        return repository.findByDataHoraBetweenOrderByDataHoraAsc(de.atStartOfDay(), ate.atTime(LocalTime.MAX))
+                .stream().map(RegistroPontoResponse::from).toList();
+    }
+
     @Transactional(readOnly = true)
     public RegistroPontoResponse buscarPorId(Long id) {
         return repository.findById(id)

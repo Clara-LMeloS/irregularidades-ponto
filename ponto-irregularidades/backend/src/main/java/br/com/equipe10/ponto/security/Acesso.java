@@ -16,6 +16,13 @@ public class Acesso {
         this.auth = auth;
     }
 
+    /** Diz se quem está logado tem o perfil EMPRESA. */
+    public boolean ehEmpresa() {
+        var a = SecurityContextHolder.getContext().getAuthentication();
+        return a != null && a.getAuthorities().stream()
+                .anyMatch(x -> x.getAuthority().equals("ROLE_EMPRESA"));
+    }
+
     public Long limitar(Long solicitado) {
 
         var a = SecurityContextHolder

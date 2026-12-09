@@ -28,7 +28,7 @@
                 <button type="button" data-perfil="funcionario" aria-pressed="false">Funcionário</button>
                 <button type="button" data-perfil="empresa" aria-pressed="true">Empresa</button>
             </div>
-            <label>E-mail<input name="email" type="email" required autocomplete="username"></label>
+            <label>Usuário ou e-mail<input name="email" required autocomplete="username"></label>
             <label>Senha<input name="senha" type="password" required autocomplete="current-password"></label>
             <div class="linha-senha"><button type="button" class="link" id="esqueci">Esqueci a senha</button></div>
             <p class="erro" role="alert"></p>
@@ -40,20 +40,6 @@
             </button>
         </form>
     </div>
-</section>
-
-<section id="registro" class="tela">
-    <form class="auth" id="formReg">
-        <h1>Criar conta empresarial</h1>
-        <p>Leva menos de um minuto.</p>
-        <label>Nome<input name="nome" required maxlength="120" autocomplete="name"></label>
-        <label>E-mail<input name="email" type="email" required autocomplete="email"></label>
-        <label>Matrícula<input name="matricula" required maxlength="20"></label>
-        <label>Senha (mínimo 8 caracteres)<input name="senha" type="password" required minlength="8" autocomplete="new-password"></label>
-        <p class="erro" role="alert"></p>
-        <button class="btn">Criar conta</button>
-        <p class="troca">Já tem conta? <button type="button" class="link" data-ir="login">Entrar</button></p>
-    </form>
 </section>
 
 <div id="app">
@@ -74,8 +60,8 @@
                 <label class="campo-tipo">Qual ponto você quer registrar?
                     <select id="tipoPontoFuncionario" aria-label="Tipo de ponto do funcionário">
                         <option value="ENTRADA">Entrada</option>
-                        <option value="SAIDA_ALMOCO">Saída para o intervalo</option>
-                        <option value="RETORNO_ALMOCO">Retorno do intervalo</option>
+                        <option value="SAIDA_INTERVALO">Saída para o intervalo</option>
+                        <option value="RETORNO_INTERVALO">Retorno do intervalo</option>
                         <option value="SAIDA">Saída</option>
                     </select>
                 </label>
@@ -103,10 +89,14 @@
             <form class="linha" id="formColab">
                 <label>Nome<input name="nome" required maxlength="120"></label>
                 <label>Matrícula<input name="matricula" required maxlength="20"></label>
+                <label>CPF<input name="cpf" required inputmode="numeric" pattern="[0-9.\-]{11,14}" placeholder="Só números"></label>
+                <label>E-mail<input name="email" type="email" required></label>
                 <label>Cargo<select name="cargo" required><option>Analista de RH</option><option>Desenvolvedor</option><option>Designer</option><option>Suporte</option></select></label>
+                <label>Departamento<input name="departamento" maxlength="100"></label>
+                <label>Jornada<select name="jornadaId" id="selJornada" required></select></label>
                 <button class="btn">Cadastrar</button>
             </form>
-            <h3>Horários por cargo</h3>
+            <h3>Jornadas</h3>
             <div class="cards" id="horarios"></div>
             <h3>Equipe</h3>
             <div class="filtro-cargo"><label>Filtrar por profissão<select id="filtroColab"><option value="">Todas as profissões</option></select></label><span id="totalColab" aria-live="polite"></span></div>
@@ -118,8 +108,9 @@
             <div class="filtro-cargo"><label>Filtrar por profissão<select id="filtroBatidas"><option value="">Todas as profissões</option></select></label><span id="totalBatidas" aria-live="polite"></span></div>
             <form class="linha" id="formBatida">
                 <label>Colaborador<select name="colaboradorId" id="selBatida" required></select></label>
-                <label>Tipo<select name="tipo"><option value="ENTRADA">Entrada</option><option value="SAIDA_ALMOCO">Saída para o almoço</option><option value="RETORNO_ALMOCO">Retorno do almoço</option><option value="SAIDA">Saída</option></select></label>
+                <label>Tipo<select name="tipo"><option value="ENTRADA">Entrada</option><option value="SAIDA_INTERVALO">Saída para o almoço</option><option value="RETORNO_INTERVALO">Retorno do almoço</option><option value="SAIDA">Saída</option></select></label>
                 <label>Data e hora<input name="dataHora" type="datetime-local" required></label>
+                <label>Justificativa<input name="justificativa" required maxlength="500" placeholder="Ex.: esqueceu de bater"></label>
                 <button class="btn">Registrar</button>
             </form>
             <h3>Cartão do dia</h3>
@@ -137,7 +128,7 @@
     <div class="chat" id="chat" role="dialog" aria-label="Chat com a Javínia">
         <header><img src="assets/javinia-chat.png" alt="Javínia"> Javínia <button id="fechar" aria-label="Fechar chat">×</button></header>
         <div class="msgs" id="msgs" aria-live="polite"></div>
-        <form id="formChat"><input id="txtChat" placeholder="Ou escreva sua pergunta" aria-label="Sua pergunta" required autocomplete="off"><button class="btn">Enviar</button></form>
+        <form id="formChat"><input id="txtChat" placeholder="Ou escreva sua pergunta" aria-label="Sua pergunta" required maxlength="2000" autocomplete="off"><button class="btn">Enviar</button></form>
     </div>
 </div>
 <div id="aviso" aria-live="assertive"></div>
