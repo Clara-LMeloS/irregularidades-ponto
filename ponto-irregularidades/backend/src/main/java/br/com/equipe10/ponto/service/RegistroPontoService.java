@@ -4,6 +4,7 @@ import br.com.equipe10.ponto.dto.RegistroPontoRequest;
 import br.com.equipe10.ponto.dto.RegistroPontoResponse;
 import br.com.equipe10.ponto.exception.RecursoNaoEncontradoException;
 import br.com.equipe10.ponto.exception.RegraNegocioException;
+import br.com.equipe10.ponto.ml.AnaliseMlService;
 import br.com.equipe10.ponto.model.Colaborador;
 import br.com.equipe10.ponto.model.RegistroPonto;
 import br.com.equipe10.ponto.model.enums.*;
@@ -30,14 +31,17 @@ public class RegistroPontoService {
     private final RegistroPontoRepository repository;
     private final ColaboradorRepository colaboradorRepository;
     private final OcorrenciaService ocorrenciaService;
+    private final AnaliseMlService analiseMlService;
 
     //conectando o RegistroPontoService ao OcorrenciaService.
     public RegistroPontoService(RegistroPontoRepository repository,
                                 ColaboradorRepository colaboradorRepository,
-                                OcorrenciaService ocorrenciaService) {
+                                OcorrenciaService ocorrenciaService,
+                                AnaliseMlService analiseMlService) {
         this.repository = repository;
         this.colaboradorRepository = colaboradorRepository;
         this.ocorrenciaService = ocorrenciaService;
+        this.analiseMlService = analiseMlService;
     }
 
     public RegistroPontoResponse registrar(RegistroPontoRequest request) {
@@ -70,6 +74,7 @@ public class RegistroPontoService {
         }
         if (registro.getTipo() == TipoBatida.SAIDA) {
             verificarHoraExtra(registro);
+            analiseMlService.analisar(registro);
         }
         if (registro.getTipo() == TipoBatida.ENTRADA) {
             verificarAtraso(registro);
