@@ -2,6 +2,7 @@ package br.com.equipe10.ponto.controller;
 
 import br.com.equipe10.ponto.dto.RegistroPontoRequest;
 import br.com.equipe10.ponto.dto.RegistroPontoResponse;
+import br.com.equipe10.ponto.exception.RegraNegocioException;
 import br.com.equipe10.ponto.service.RegistroPontoService;
 import br.com.equipe10.ponto.security.Acesso;
 import br.com.equipe10.ponto.model.enums.OrigemBatida;
@@ -40,11 +41,24 @@ public class RegistroPontoController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operation(
-            summary = "Bate o ponto",
-            description = "Registra o ponto utilizando o horário atual e origem WEB ou APP."
+            summary = "Bate o ponto ou lança uma batida",
+            description = "Funcionário: usa o horário atual e origem WEB ou APP. "
+                    + "Empresa: informa data, hora e justificativa, e a batida vira AJUSTE_MANUAL (RN10)."
     )
     public RegistroPontoResponse registrar(
             @RequestBody @Valid RegistroPontoRequest request) {
+
+        if (acesso.ehEmpresa()) {
+            if (request.dataHora() == null
+                    || request.justificativa() == null
+                    || request.justificativa().isBlank()) {
+                throw new RegraNegocioException(
+                        "Para lançar uma batida, informe a data, a hora e a justificativa.");
+            }
+            return service.registrar(new RegistroPontoRequest(
+                    request.colaboradorId(), request.tipo(), request.dataHora(),
+                    OrigemBatida.AJUSTE_MANUAL, request.justificativa().trim()));
+        }
 
         acesso.limitar(request.colaboradorId());
 
@@ -78,6 +92,21 @@ public class RegistroPontoController {
                 acesso.limitar(colaboradorId),
                 data
         );
+    }
+
+    @GetMapping("/periodo")
+    @Operation(
+            summary = "Lista as batidas de todos os colaboradores em um período",
+            description = "Só para a empresa. Máximo de 62 dias. Formato das datas: aaaa-mm-dd."
+    )
+    public List<RegistroPontoResponse> listarPeriodo(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate) {
+
+        if (!acesso.ehEmpresa()) {
+            throw new AccessDeniedException("Só a empresa pode ver as batidas de todos.");
+        }
+        return service.listarPeriodo(de, ate);
     }
 
     @GetMapping("/{id}")

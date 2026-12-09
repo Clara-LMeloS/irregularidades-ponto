@@ -1,6 +1,7 @@
 package br.com.equipe10.ponto.ai;
 
 import br.com.equipe10.ponto.dto.ChatResponse;
+import br.com.equipe10.ponto.model.Colaborador;
 import br.com.equipe10.ponto.repository.ColaboradorRepository;
 import br.com.equipe10.ponto.security.Acesso;
 import br.com.equipe10.ponto.service.OcorrenciaService;
@@ -20,11 +21,13 @@ import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /** Conversa com a Clara usando um modelo de mentira: não chama o Groq nem precisa de chave. */
 class AssistenteServiceTest {
@@ -54,6 +57,8 @@ class AssistenteServiceTest {
 
     private final ModeloFalso modelo = new ModeloFalso();
     private AssistenteService service;
+    private final Acesso acesso = mock(Acesso.class);
+    private final ColaboradorRepository colaboradores = mock(ColaboradorRepository.class);
 
     @BeforeEach
     void preparar() {
@@ -61,7 +66,7 @@ class AssistenteServiceTest {
                 mock(RegistroPontoService.class), mock(OcorrenciaService.class), mock(Acesso.class));
         AssistenteConfig config = new AssistenteConfig();
         service = new AssistenteService(
-                config.chatClient(ChatClient.builder(modelo), config.chatMemory(), tools));
+                config.chatClient(ChatClient.builder(modelo), config.chatMemory(), tools), acesso, colaboradores);
         entrarComo("ana");
     }
 
@@ -73,6 +78,28 @@ class AssistenteServiceTest {
     private void entrarComo(String usuario) {
         SecurityContextHolder.getContext()
                 .setAuthentication(new TestingAuthenticationToken(usuario, "x"));
+    }
+
+    @Test
+    void empresaNaoPrecisaInformarMatricula() {
+        when(acesso.ehEmpresa()).thenReturn(true);
+
+        service.conversar("conversa-1", "Quais são as irregularidades de hoje?");
+
+        assertTrue(modelo.textoDoPedido().contains("perfil EMPRESA"));
+    }
+
+    @Test
+    void funcionariaJaChegaComAMatriculaDela() {
+        Colaborador ana = new Colaborador();
+        ana.setNome("Ana Teste");
+        ana.setMatricula("A001");
+        when(acesso.limitar(null)).thenReturn(7L);
+        when(colaboradores.findById(7L)).thenReturn(Optional.of(ana));
+
+        service.conversar("conversa-1", "Fiz algo errado no meu ponto?");
+
+        assertTrue(modelo.textoDoPedido().contains("matrícula A001"));
     }
 
     @Test

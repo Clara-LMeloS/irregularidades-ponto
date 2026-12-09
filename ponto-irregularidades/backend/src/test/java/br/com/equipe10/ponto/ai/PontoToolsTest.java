@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
 
 import java.time.LocalTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -58,6 +59,38 @@ class PontoToolsTest {
         assertThrows(AccessDeniedException.class, () -> tools.listarBatidasDoDia("A001", null));
 
         verifyNoInteractions(registros, ocorrencias);
+    }
+
+    @Test
+    void buscaPorNomeTrazAMatricula() {
+        when(acesso.ehEmpresa()).thenReturn(true);
+        when(colaboradores.findTop10ByNomeContainingIgnoreCaseOrderByNomeAsc("ana")).thenReturn(List.of(ana));
+
+        List<PontoTools.ResumoColaborador> achados = tools.procurarColaboradorPorNome(" ana ");
+
+        assertEquals("A001", achados.get(0).matricula());
+    }
+
+    @Test
+    void funcionariaSoEncontraASiMesmaPeloNome() {
+        Colaborador outra = new Colaborador();
+        outra.setId(8L);
+        outra.setNome("Ana Souza");
+        when(acesso.limitar(null)).thenReturn(7L);
+        when(colaboradores.findTop10ByNomeContainingIgnoreCaseOrderByNomeAsc("Ana")).thenReturn(List.of(ana, outra));
+
+        List<PontoTools.ResumoColaborador> achados = tools.procurarColaboradorPorNome("Ana");
+
+        assertEquals(1, achados.size());
+        assertEquals("Ana Teste", achados.get(0).nome());
+    }
+
+    @Test
+    void funcionariaNaoVeAsIrregularidadesDaEmpresa() {
+        when(acesso.limitar(null)).thenReturn(7L);
+
+        assertThrows(AccessDeniedException.class, () -> tools.listarOcorrenciasDaEmpresa());
+        verifyNoInteractions(ocorrencias);
     }
 
     @Test
