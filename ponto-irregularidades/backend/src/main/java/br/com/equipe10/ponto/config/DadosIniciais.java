@@ -26,14 +26,19 @@ public class DadosIniciais implements CommandLineRunner {
     @Override
     public void run(String... args) throws Exception {
         if(jornadaService.listar().size()==0) {
-            JornadaRequest request = new JornadaRequest("Jornada padrão", LocalTime.parse("08:00"), LocalTime.parse("17:00"), 480, 60, 5);
-            JornadaResponse jornadaPadrao = jornadaService.criar(request);
+            JornadaRequest request1 = new JornadaRequest("Jornada de Desenvolvedor", LocalTime.parse("09:00"), LocalTime.parse("18:00"), 480, 60, 5);
+
+            JornadaResponse jornadaDev = jornadaService.criar(request1);
+
+            JornadaRequest request2 =  new JornadaRequest("Jornada do RH", LocalTime.parse("08:00"), LocalTime.parse("17:00"), 480, 60, 5);
+
+            JornadaResponse jornadaRh = jornadaService.criar(request2);
 
             ColaboradorRequest colaborador1 = new ColaboradorRequest("Ana Silva", "0812",
-                    "01121002012", "ana.silva@elastech.com", "Desenvolvedora", "TI", jornadaPadrao.id());
+                    "01121002012", "ana.silva@elastech.com", "Desenvolvedora", "TI", jornadaDev.id());
 
             ColaboradorRequest colaborador2 = new ColaboradorRequest("Maria Santos", "0712", "12021001022",
-                    "maria_santos@elastech.com", "Suporte", "TI", jornadaPadrao.id());
+                    "maria_santos@elastech.com", "Analista de RH", "RH", jornadaRh.id());
 
             colaboradorService.criar(colaborador1);
             colaboradorService.criar(colaborador2);
