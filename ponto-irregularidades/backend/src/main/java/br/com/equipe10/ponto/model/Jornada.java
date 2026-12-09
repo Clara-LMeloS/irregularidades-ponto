@@ -33,8 +33,6 @@ public class Jornada {
     @Column(nullable = false)
     private Integer toleranciaMin = 5;
 
-    // TODO (Julia): campos: descricao, horaEntrada, horaSaida, cargaHorariaDiariaMin, intervaloMinimoMin, toleranciaMin
-
     public Long getId() {
         return id;
     }

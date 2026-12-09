@@ -14,7 +14,6 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/jornadas")
 public class JornadaController {
-    // TODO (Julia): POST, GET, GET/{id}, PUT/{id}
 
     private final JornadaService service;
 
