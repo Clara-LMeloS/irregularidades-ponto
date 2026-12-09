@@ -89,7 +89,7 @@ public class SecurityConfig {
         return http
 
                 .cors(Customizer.withDefaults())
-
+                .headers(h -> h.frameOptions(f -> f.sameOrigin()))
                 .csrf(c -> c.disable())
 
                 .sessionManagement(s -> s.sessionCreationPolicy(
@@ -97,7 +97,7 @@ public class SecurityConfig {
                 ))
 
                 .authorizeHttpRequests(a -> a
-
+                        .requestMatchers("/h2-console/**").permitAll()
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/auth/login"
