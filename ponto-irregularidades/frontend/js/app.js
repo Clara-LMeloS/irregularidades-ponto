@@ -74,7 +74,7 @@ async function login(corpo) {
     } catch (e) {
         if (e.status === 401) throw new Error('Usuário ou senha incorretos.');
         if (!e.semServidor) throw e;
-        aviso('Servidor desligado: entrando no modo de demonstração. A Javínia vai dar só respostas prontas.', true);
+        aviso('Servidor desligado: entrando no modo de demonstração. A Javínia está indisponível.', true);
         return api('/auth/login', {method: 'POST', body: JSON.stringify(corpo)});
     }
 }
@@ -263,7 +263,7 @@ function cabecalho() {
     $('#heroNome').textContent = nome.split(' ')[0];
     $('#pNome').textContent = nome.split(' ')[0];
     $('#heroSub').textContent = func
-        ? `Você está logado como ${nome}${sessao.matricula ? ' · matrícula ' + sessao.matricula : ''}. Use a Javínia para consultar seu ponto.`
+        ? `Você está logado como ${nome}${sessao.matricula ? ' · matrícula ' + sessao.matricula : ''}. Use a PontIA para consultar seu ponto.`
         : `Você está logado como ${nome}${sessao.matricula ? ' · matrícula ' + sessao.matricula : ''}.`;
 }
 
@@ -529,7 +529,7 @@ $('#formBatida').onsubmit = e => {
 };
 $('#cartaoColab').onchange = $('#cartaoDia').onchange = cartao;
 
-/* Assistente Javínia */
+/* Assistente PontIA */
 function bolha(t, c) {
     const d = document.createElement('div');
     d.className = 'msg ' + (c || '');
@@ -565,8 +565,8 @@ function opcoes(itens) {
 
 function comeco(primeira) {
     const intro = sessao?.perfil === 'funcionario'
-        ? (primeira ? 'Oi! Eu sou a Javínia, sua ajudante de ponto. Posso consultar suas batidas, explicar os horários permitidos e dizer quanto falta para o intervalo ou para a saída.' : 'Sem problemas! Sobre o seu ponto, o que você quer saber agora?')
-        : (primeira ? 'Oi, sou a Javínia! Como posso ajudar a empresa hoje?' : 'Claro! Qual é a sua próxima pergunta?');
+        ? (primeira ? 'Oi! Eu sou a PontIA, sua ajudante de ponto. Posso consultar suas batidas, explicar os horários permitidos e dizer quanto falta para o intervalo ou para a saída.' : 'Sem problemas! Sobre o seu ponto, o que você quer saber agora?')
+        : (primeira ? 'Oi, sou a PontIA! Como posso ajudar a empresa hoje?' : 'Claro! Qual é a sua próxima pergunta?');
     bolha(intro);
     opcoes(perguntasAtuais().map(p => [p, () => perguntar(p)]));
 }
@@ -579,69 +579,53 @@ function formataMinutos(total) {
     return `${m} minutos`;
 }
 
-function respostaEmpresa(m) {
-    const irHoje = irregs.filter(i => String(i.dataHora).slice(0, 10) === hojeStr());
-    if (m.includes('irregular')) return irHoje.length
-        ? `Hoje encontrei ${irHoje.length} registros com indício de irregularidade. Os principais motivos são batidas fora do horário permitido, retorno antecipado do intervalo e atraso.`
-        : 'Hoje não encontrei irregularidades.';
-    if (m.includes('horário')) return 'O horário padrão configurado para a equipe é das 09:00 às 12:00 e das 13:00 às 17:00.';
-    if (m.includes('interval')) return 'O intervalo ocorre entre 12:00 e 13:00. Batidas fora dessa janela podem ser sinalizadas como inconsistência.';
-    if (m.includes('suspeit') || m.includes('marcad')) return 'Uma batida pode ser marcada como suspeita quando acontece fora do horário permitido, em ordem incorreta ou com padrão diferente do esperado.';
-    return 'Posso explicar horários, intervalo e irregularidades do dia.';
-}
-
-function respostaFuncionario(m) {
-    const meus = minhasHoje();
-    const meusIrregs = irregs.filter(i => i.colaboradorId == sessao.colaboradorId && String(i.dataHora).slice(0, 10) === hojeStr());
-    const ag = new Date();
-    const minAtual = agoraMinutos(ag);
-    if (m.includes('batida') || m.includes('registro') || m.includes('ponto fiz')) {
-        if (!meus.length) return 'Você ainda não registrou nenhuma batida hoje.';
-        return 'Hoje você registrou: ' + meus.map(b => `${tipoNome[b.tipo]} às ${new Date(b.dataHora).toLocaleTimeString('pt-BR', {
-            hour: '2-digit',
-            minute: '2-digit'
-        })}`).join(', ') + '.';
-    }
-    if (m.includes('errado') || m.includes('irregular')) {
-        return meusIrregs.length
-            ? 'Encontrei estas observações no seu ponto de hoje: ' + meusIrregs.map(i => i.descricao).join(' ')
-            : 'Até agora, não encontrei irregularidades no seu ponto de hoje.';
-    }
-    if (m.includes('interval')) return `Seu intervalo precisa ter pelo menos ${JORNADA.intervaloMin} minutos.`;
-    if (m.includes('sair') || m.includes('encerrar') || m.includes('expediente')) {
-        if (minAtual <= horaMinutos(JORNADA.saida)) return `Faltam ${formataMinutos(horaMinutos(JORNADA.saida) - minAtual)} para o fim do expediente.`;
-        return 'O expediente de hoje já terminou.';
-    }
-    if (m.includes('horário') || m.includes('permitido')) return `Seu horário é das ${JORNADA.entrada} às ${JORNADA.saida}.`;
-    if (m.includes('entrada') || m.includes('saída')) return `A ordem esperada do seu ponto é: ${ORDEM.map(t => tipoNome[t]).join(' → ')}.`;
-    return 'Posso consultar suas batidas, dizer quanto falta para o intervalo ou saída e verificar se há algo errado no seu ponto.';
-}
-
 let conversaId = null; // o backend devolve na primeira resposta; reenviar mantém a memória da conversa
+
 
 async function perguntar(t) {
     bolha(t, 'eu');
+
     const w = bolha('Pensando…', 'espera');
     const botao = $('#formChat .btn');
+
     botao.disabled = true;
+
     let resposta;
-    if (sessao?.token === 'demo') {
-        resposta = sessao.perfil === 'funcionario' ? respostaFuncionario(t.toLowerCase()) : respostaEmpresa(t.toLowerCase());
-    } else {
-        try {
-            const r = await apiReal('/chat', {conversationId: conversaId, mensagem: t});
-            conversaId = r.conversationId;
-            resposta = r.resposta.replace(/\*\*/g, ''); // tira o negrito em Markdown
-        } catch (e) {
-            resposta = e.message;
+
+    try {
+        if (sessao?.token === 'demo') {
+            throw new Error(
+                'A Javínia precisa estar conectada ao servidor. Entre com uma conta cadastrada no sistema.'
+            );
         }
+
+        const r = await apiReal('/chat', {
+            conversationId: conversaId,
+            mensagem: t
+        });
+
+        conversaId = r.conversationId;
+        resposta = r.resposta.replace(/\*\*/g, '');
+
+    } catch (e) {
+        resposta = e.message ||
+            'A Javínia está indisponível no momento.';
+
+    } finally {
+        botao.disabled = false;
     }
-    botao.disabled = false;
+
     w.className = 'msg';
     w.textContent = resposta;
+
     bolha('Quer fazer outra pergunta ou sair?');
-    opcoes([['Fazer outra pergunta', () => comeco(false)], ['Sair', () => fecharChat(false)]]);
+
+    opcoes([
+        ['Fazer outra pergunta', () => comeco(false)],
+        ['Sair', () => fecharChat(false)]
+    ]);
 }
+
 
 function abrirChat() {
     $('#chat').classList.add('on');
