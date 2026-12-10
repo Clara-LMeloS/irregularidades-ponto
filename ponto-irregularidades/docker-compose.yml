@@ -1,0 +1,36 @@
+# Sobe o sistema inteiro com um comando, nesta pasta:
+#   docker compose up --build
+# Antes, copie .env.example para .env e preencha as variáveis.
+services:
+  backend:
+    build: ./backend
+    ports:
+      - "8080:8080"
+    environment:
+      GROQ_API_KEY: ${GROQ_API_KEY:?Preencha GROQ_API_KEY no arquivo .env}
+      JWT_SECRET: ${JWT_SECRET:?Preencha JWT_SECRET no arquivo .env}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:?Preencha ADMIN_USERNAME no arquivo .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Preencha ADMIN_PASSWORD no arquivo .env}
+      ML_API_URL: http://ml:8000   # dentro do Docker, o ML é encontrado pelo nome do serviço
+      JAVA_TOOL_OPTIONS: -Duser.timezone=America/Sao_Paulo
+    volumes:
+      - banco:/app/data            # o banco H2 continua existindo quando o container é recriado
+    depends_on:
+      - ml
+
+  ml:
+    build: ./ml
+    ports:
+      - "8000:8000"
+
+  frontend:
+    image: nginx:1.27-alpine
+    ports:
+      - "5500:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+    depends_on:
+      - backend
+
+volumes:
+  banco:

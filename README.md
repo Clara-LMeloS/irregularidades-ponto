@@ -743,6 +743,37 @@ A Javínia não utiliza respostas simuladas em JavaScript. Sua utilização exig
 
 As credenciais simuladas não devem ser utilizadas como credenciais de produção.
 
+### 6. Executar tudo com Docker (opcional)
+
+Em vez dos passos 3, 4 e 5, é possível subir o back-end, o Machine Learning e o front-end com um único comando. É preciso ter o Docker instalado, com o Docker Compose.
+
+Na pasta `ponto-irregularidades`, crie o arquivo `.env` a partir do modelo e preencha as quatro variáveis:
+
+```bash
+cp .env.example .env       # Linux ou Mac
+copy .env.example .env     # Windows
+```
+
+O `JWT_SECRET` precisa ser Base64 com pelo menos 32 bytes. No Linux ou Mac, gere com `openssl rand -base64 32`.
+
+Depois, execute:
+
+```bash
+docker compose up --build
+```
+
+A primeira execução demora alguns minutos, porque baixa as imagens e as dependências. Quando terminar:
+
+| Serviço | Endereço |
+|---|---|
+| Front-end | http://localhost:5500 |
+| Swagger | http://localhost:8080/swagger-ui.html |
+| API de Machine Learning | http://localhost:8000/docs |
+
+Para parar, use **Ctrl + C** ou `docker compose down`. O banco fica guardado no volume `banco` e continua existindo entre as execuções. Para começar do zero, use `docker compose down -v`.
+
+O arquivo `.env` está no `.gitignore` e nunca deve ser enviado ao GitHub.
+
 ---
 
 ## Banco de dados
