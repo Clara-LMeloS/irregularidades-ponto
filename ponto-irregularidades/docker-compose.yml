@@ -13,10 +13,29 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Preencha ADMIN_PASSWORD no arquivo .env}
       ML_API_URL: http://ml:8000   # dentro do Docker, o ML é encontrado pelo nome do serviço
       JAVA_TOOL_OPTIONS: -Duser.timezone=America/Sao_Paulo
-    volumes:
-      - banco:/app/data            # o banco H2 continua existindo quando o container é recriado
+      DB_URL: jdbc:postgresql://postgres:5432/ponto
+      DB_USERNAME: ponto
+      DB_PASSWORD: ${DB_PASSWORD:?Preencha DB_PASSWORD no arquivo .env}
     depends_on:
-      - ml
+      postgres:
+        condition: service_healthy # só sobe quando o banco estiver pronto
+      ml:
+        condition: service_started
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ponto
+      POSTGRES_USER: ponto
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Preencha DB_PASSWORD no arquivo .env}
+      TZ: America/Sao_Paulo
+    volumes:
+      - postgres-dados:/var/lib/postgresql/data # os dados continuam existindo quando o container é recriado
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ponto -d ponto"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
 
   ml:
     build: ./ml
@@ -33,4 +52,4 @@ services:
       - backend
 
 volumes:
-  banco:
+  postgres-dados:
