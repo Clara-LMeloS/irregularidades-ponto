@@ -34,7 +34,7 @@ async function api(path, opts = {}) {
 }
 
 /* ====== Back-end (Spring) ====== */
-const API_URL = 'http://localhost:8080/api';
+const API_URL = window.PONTO_API_URL || 'http://localhost:8080/api'; // definido em js/config.js
 
 function mensagemPorStatus(s) {
     if (s === 401) return 'Sua sessão expirou. Saia e entre de novo.';
