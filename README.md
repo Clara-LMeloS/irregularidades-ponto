@@ -1201,30 +1201,72 @@ O projeto contempla a evolução da interface para diferentes tamanhos de tela, 
 
 ## Deploy e hospedagem
 
-A publicação do sistema em ambiente online está prevista para o Render.
+O sistema está preparado para ser publicado no Render, em quatro serviços:
 
-A arquitetura planejada contempla:
+| Componente | Tipo no Render | Pasta (Root Directory) |
+|---|---|---|
+| Banco de dados | Postgres | — |
+| Machine Learning | Web Service (Docker) | `ponto-irregularidades/ml` |
+| Back-end Spring Boot | Web Service (Docker) | `ponto-irregularidades/backend` |
+| Front-end | Static Site | `ponto-irregularidades/frontend` |
 
-| Componente | Hospedagem prevista |
+Crie todos na **mesma região** e com o repositório do GitHub conectado. A cada push na branch escolhida, o Render publica de novo.
+
+### 1. Banco de dados
+
+1. No painel do Render, clique em **New > Postgres** e escolha o plano **Free**.
+2. Quando o banco estiver pronto, anote o **Hostname** interno, a **Port**, o **Database**, o **Username** e o **Password**.
+
+### 2. Machine Learning
+
+1. **New > Web Service**, escolha o repositório e, em **Language**, selecione **Docker**.
+2. **Root Directory:** `ponto-irregularidades/ml`. Plano **Free**.
+3. Depois de publicado, anote o endereço (ex.: `https://ponto-ml.onrender.com`) e confira em `/docs`.
+
+### 3. Back-end
+
+1. **New > Web Service**, **Docker**, **Root Directory:** `ponto-irregularidades/backend`. Plano **Free**.
+2. Em **Environment**, cadastre:
+
+| Variável | Valor |
 |---|---|
-| Front-end | Render Static Site |
-| Back-end Spring Boot | Render Web Service com Docker |
-| Machine Learning | Render Web Service com Python |
-| Banco de dados | Render Postgres (o back-end já está preparado; veja [Usar PostgreSQL](#usar-postgresql)) |
+| `GROQ_API_KEY` | chave do Groq |
+| `JWT_SECRET` | Base64 com pelo menos 32 bytes (`openssl rand -base64 32`) |
+| `ADMIN_USERNAME` | usuário do admin |
+| `ADMIN_PASSWORD` | senha do admin (12 a 72 caracteres) |
+| `DB_URL` | `jdbc:postgresql://HOSTNAME:PORT/DATABASE`, com os dados do passo 1 |
+| `DB_USERNAME` | Username do passo 1 |
+| `DB_PASSWORD` | Password do passo 1 |
+| `ML_API_URL` | endereço do passo 2 |
+| `JAVA_TOOL_OPTIONS` | `-Duser.timezone=America/Sao_Paulo -XX:MaxRAMPercentage=75` |
 
-Para o ambiente de produção, será necessário configurar:
+3. Depois de publicado, confira em `https://SEU-BACKEND.onrender.com/swagger-ui.html`.
 
-- Endereços públicos das APIs.
-- Variáveis de ambiente.
-- Política de CORS.
-- Persistência do banco de dados.
-- Comunicação entre o back-end e a API Python.
-- Segurança dos endpoints.
-- Desativação dos recursos exclusivos de desenvolvimento.
+A porta é informada pelo Render na variável `PORT`, e o back-end e o ML já a utilizam.
 
-A integração Spring AI e Groq permanecerá dentro do back-end Java, sem necessidade de um serviço adicional exclusivo para a Javínia.
+### 4. Front-end
 
-O deploy ainda não está concluído.
+1. **New > Static Site**, **Root Directory:** `ponto-irregularidades/frontend`.
+2. **Build Command:**
+   ```bash
+   echo "window.PONTO_API_URL = '$API_URL';" > js/config.js
+   ```
+3. **Publish Directory:** `.`
+4. Em **Environment**, cadastre `API_URL` com o endereço do back-end seguido de `/api` (ex.: `https://ponto-backend.onrender.com/api`).
+
+O arquivo `js/config.js` guarda o endereço da API. No repositório, ele aponta para `localhost`; no Render, o comando de build o recria com o endereço público.
+
+### 5. Liberar o front no back-end
+
+No back-end, acrescente a variável `CORS_ORIGINS` com o endereço do front (ex.: `https://ponto-front.onrender.com`) e salve. O Render publica o back-end de novo. Para liberar mais de um endereço, separe-os por vírgula.
+
+### Limitações do plano gratuito
+
+- Os serviços web gratuitos desligam depois de 15 minutos sem acesso e levam até um minuto para voltar. Antes de uma demonstração, abra o front e o Swagger alguns minutos antes.
+- O banco Postgres gratuito expira 30 dias depois de criado.
+- A memória das instâncias gratuitas é pequena. Se o back-end reiniciar por falta de memória, reduza o `MaxRAMPercentage` ou use um plano pago.
+
+Chaves e senhas ficam **somente** nas variáveis do Render, nunca no código.
 
 ---
 

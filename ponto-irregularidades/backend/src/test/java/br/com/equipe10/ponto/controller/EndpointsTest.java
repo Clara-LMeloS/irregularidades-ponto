@@ -34,7 +34,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(
         controllers = {ChatController.class, ColaboradorController.class, RegistroPontoController.class,
                 MeuPerfilController.class},
-        properties = "JWT_SECRET=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+        properties = {"JWT_SECRET=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+                "CORS_ORIGINS=https://ponto-front.onrender.com/"})
 @Import(SecurityConfig.class)
 class EndpointsTest {
 
@@ -118,6 +119,19 @@ class EndpointsTest {
                         .header("Access-Control-Request-Headers", "authorization,content-type"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5500"));
+    }
+
+    @Test
+    void frontPublicadoPodeChamarAApi() throws Exception {
+        mvc.perform(options("/api/chat").header("Origin", "https://ponto-front.onrender.com")
+                        .header("Access-Control-Request-Method", "POST"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "https://ponto-front.onrender.com"));
+    }
+
+    @Test
+    void consoleH2FechadoForaDoAmbienteLocal() throws Exception {
+        mvc.perform(get("/h2-console")).andExpect(status().isUnauthorized());
     }
 
     @Test

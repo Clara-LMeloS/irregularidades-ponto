@@ -1,6 +1,7 @@
 package br.com.equipe10.ponto.security;
 
 import javax.crypto.spec.SecretKeySpec;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 
@@ -72,7 +73,11 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain filter(HttpSecurity http)
+    SecurityFilterChain filter(
+            HttpSecurity http,
+            // O DevTools liga o console do H2 só no ambiente local.
+            // No Docker e no Render ele fica desligado, e o caminho continua fechado.
+            @Value("${spring.h2.console.enabled:false}") boolean consoleH2)
             throws Exception {
 
         var converter = new JwtGrantedAuthoritiesConverter();
@@ -86,6 +91,10 @@ public class SecurityConfig {
                 converter
         );
 
+        if (consoleH2) {
+            http.authorizeHttpRequests(a -> a.requestMatchers("/h2-console/**").permitAll());
+        }
+
         return http
 
                 .cors(Customizer.withDefaults())
@@ -97,7 +106,6 @@ public class SecurityConfig {
                 ))
 
                 .authorizeHttpRequests(a -> a
-                        .requestMatchers("/h2-console/**").permitAll()
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/api/auth/login"
@@ -165,11 +173,22 @@ public class SecurityConfig {
                 .build();
     }
 
-    /** Libera o front aberto em um servidor local (qualquer porta) para chamar a API. */
+    /**
+     * Libera o front aberto em um servidor local (qualquer porta) e os endereços
+     * de CORS_ORIGINS, separados por vírgula (ex.: o front publicado no Render).
+     */
     @Bean
-    CorsConfigurationSource corsConfigurationSource() {
+    CorsConfigurationSource corsConfigurationSource(
+            @Value("${CORS_ORIGINS:}") String outrasOrigens) {
+        List<String> origens = new ArrayList<>(List.of("http://localhost:[*]", "http://127.0.0.1:[*]"));
+        for (String origem : outrasOrigens.split(",")) {
+            if (!origem.isBlank()) {
+                origens.add(origem.trim().replaceAll("/+$", "")); // o navegador envia a origem sem "/" no fim
+            }
+        }
+
         CorsConfiguration cors = new CorsConfiguration();
-        cors.setAllowedOriginPatterns(List.of("http://localhost:[*]", "http://127.0.0.1:[*]"));
+        cors.setAllowedOriginPatterns(origens);
         cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE"));
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
 

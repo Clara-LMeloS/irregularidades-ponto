@@ -1,5 +1,5 @@
 server:
-  port: 8080
+  port: ${PORT:8080} # o Render informa a porta pela variável PORT
 
 spring:
   application:
