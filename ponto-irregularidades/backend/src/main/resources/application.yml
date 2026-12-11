@@ -5,11 +5,12 @@ spring:
   application:
     name: ponto-irregularidades
   datasource:
-    # Banco H2 salvo em arquivo (pasta data/). Não precisa instalar nada.
-    url: jdbc:h2:file:./data/ponto
-    username: sa
-    password: ""
-    driver-class-name: org.h2.Driver
+    # Padrão: banco H2 salvo em arquivo (pasta data/). Não precisa instalar nada.
+    # Para usar PostgreSQL (Docker e deploy), defina DB_URL, DB_USERNAME e DB_PASSWORD.
+    # O driver é escolhido sozinho a partir da URL.
+    url: ${DB_URL:jdbc:h2:file:./data/ponto}
+    username: ${DB_USERNAME:sa}
+    password: ${DB_PASSWORD:}
     h2:
       console:
         enabled: true

@@ -68,8 +68,8 @@ Uma ocorrência representa um indício de irregularidade, e não uma acusação 
 
 ### Banco de dados
 
-- H2 Database
-- Persistência local em arquivo
+- H2 Database, em arquivo (padrão para rodar localmente)
+- PostgreSQL (Docker e deploy)
 - Hibernate
 
 ### Machine Learning
@@ -747,7 +747,7 @@ As credenciais simuladas não devem ser utilizadas como credenciais de produçã
 
 Em vez dos passos 3, 4 e 5, é possível subir o back-end, o Machine Learning e o front-end com um único comando. É preciso ter o Docker instalado, com o Docker Compose.
 
-Na pasta `ponto-irregularidades`, crie o arquivo `.env` a partir do modelo e preencha as quatro variáveis:
+Na pasta `ponto-irregularidades`, crie o arquivo `.env` a partir do modelo e preencha as cinco variáveis (`GROQ_API_KEY`, `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD` e `DB_PASSWORD`):
 
 ```bash
 cp .env.example .env       # Linux ou Mac
@@ -770,7 +770,9 @@ A primeira execução demora alguns minutos, porque baixa as imagens e as depend
 | Swagger | http://localhost:8080/swagger-ui.html |
 | API de Machine Learning | http://localhost:8000/docs |
 
-Para parar, use **Ctrl + C** ou `docker compose down`. O banco fica guardado no volume `banco` e continua existindo entre as execuções. Para começar do zero, use `docker compose down -v`.
+No Docker, o banco é um PostgreSQL, que sobe num container próprio antes do back-end.
+
+Para parar, use **Ctrl + C** ou `docker compose down`. O banco fica guardado no volume `postgres-dados` e continua existindo entre as execuções. Para começar do zero, use `docker compose down -v`.
 
 O arquivo `.env` está no `.gitignore` e nunca deve ser enviado ao GitHub.
 
@@ -778,7 +780,7 @@ O arquivo `.env` está no `.gitignore` e nunca deve ser enviado ao GitHub.
 
 ## Banco de dados
 
-O projeto utiliza H2 Database com persistência local em arquivo.
+Por padrão, o projeto utiliza H2 Database com persistência local em arquivo. No Docker e no deploy, usa PostgreSQL (veja [Usar PostgreSQL](#usar-postgresql)).
 
 O banco é criado automaticamente na primeira execução do sistema.
 
@@ -822,6 +824,22 @@ Para iniciar novamente com um banco vazio:
 5. Execute novamente o back-end.
 
 A exclusão dessa pasta remove os dados armazenados anteriormente, incluindo usuários, colaboradores, registros e ocorrências.
+
+No Docker, use `docker compose down -v` para apagar o banco.
+
+### Usar PostgreSQL
+
+O back-end troca o H2 pelo PostgreSQL quando estas variáveis de ambiente estão definidas:
+
+| Variável | Exemplo |
+|---|---|
+| `DB_URL` | `jdbc:postgresql://localhost:5432/ponto` |
+| `DB_USERNAME` | `ponto` |
+| `DB_PASSWORD` | senha do banco |
+
+As tabelas são criadas automaticamente na primeira execução, e os dados iniciais também.
+
+No Render, o painel do banco mostra o host, a porta, o nome do banco, o usuário e a senha. A `DB_URL` precisa começar com `jdbc:postgresql://`, seguida de `host:porta/nome_do_banco`, com o usuário e a senha nas outras duas variáveis. A URL no formato `postgresql://usuario:senha@host/banco`, que o Render também mostra, não funciona diretamente no Java.
 
 ---
 
@@ -1192,7 +1210,7 @@ A arquitetura planejada contempla:
 | Front-end | Render Static Site |
 | Back-end Spring Boot | Render Web Service com Docker |
 | Machine Learning | Render Web Service com Python |
-| Banco de dados | PostgreSQL ou solução com armazenamento persistente |
+| Banco de dados | Render Postgres (o back-end já está preparado; veja [Usar PostgreSQL](#usar-postgresql)) |
 
 Para o ambiente de produção, será necessário configurar:
 
